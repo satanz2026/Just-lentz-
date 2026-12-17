@@ -4,165 +4,217 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Just Lentz</title>
-<meta name="claude:search" content="Ein Tanz-Übungsspiel im Browser: Man lädt ein eigenes Tanzvideo als Vorlage, tanzt vor der Kamera oder lädt eine eigene Aufnahme, und eine Bewegungserkennung vergleicht beide Körperhaltungen live und vergibt Punkte mit Bewertungen und Combo-Bonus. Am Ende gibt es eine Auswertung nach Körperteilen und die Aufnahme zum Herunterladen. Ähnlich wie Tanzspiele mit Bewegungserkennung, Posen-Vergleich, Tanztrainer.">
+<meta name="claude:search" content="Just Lentz ist ein Tanzspiel im Browser: Man wählt ein eigenes Tanzvideo als Vorlage, tanzt vor der Handy- oder Laptop-Kamera mit, und eine Bewegungserkennung vergibt live Punkte mit Bewertungen wie Perfekt oder Super, Combos und Sternen. Am Ende gibt es eine Auswertung und ein Video zum Teilen. Ähnlich wie Tanzspiele mit Bewegungserkennung, Tanztrainer.">
+<meta name="theme-color" content="#1d0b2e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120b18);--ink:light-dark(#1a1020,#f6eef8);--coral:#ff4d3d;--plum:light-dark(#2a1240,#1c0f2b);--plum2:light-dark(#3a1d57,#2a1840);--sun:#ffd23f;--soft:light-dark(#6b5d72,#b9a9c2);--line:light-dark(#eadfee,#2e2238)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#1d0b2e;--bg2:#2b1342;--bg3:#3b1d58;--ink:#f8f0fb;--soft:#c9b6d6;--coral:#ff4d3d;--sun:#ffd23f;--orange:#ff8a3d;--violet:#b48ac9}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-header{background:var(--coral);color:#1a1020;padding:28px 0 24px}
-h1{font:800 clamp(34px,6vw,52px)/1.05 Syne,Figtree,sans-serif;margin:0 0 8px}
-header p{margin:0;max-width:62ch;font-size:17px}
-.stage{background:var(--plum);color:#f6eef8;padding:22px 0 30px;position:relative}
-.controls{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin-bottom:18px}
-.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.lbl{font-weight:700;color:var(--sun);margin-right:2px}
-.btn{font:600 16px/1 Figtree,sans-serif;background:var(--coral);color:#1a1020;border:0;border-radius:999px;padding:0 20px;min-height:44px;display:inline-flex;align-items:center;cursor:pointer}
-.btn.alt{background:transparent;color:#f6eef8;box-shadow:inset 0 0 0 2px #f6eef8}
-.btn.big{font-size:19px;min-height:54px;padding:0 34px}
-.btn:disabled{opacity:.4;cursor:default}
-.btn:focus-visible,select:focus-visible,input:focus-visible+span,.chk input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-.hint{color:#cdbcd8;font-size:14px}
-select{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:0;padding:0 10px;background:#f6eef8;color:#1a1020}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(120% 70% at 80% -10%,#4a1a55 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:1100px;margin:0 auto;padding:0 18px}
+button,label.btn{font:inherit}
+.btn{font-weight:700;font-size:16px;background:var(--coral);color:#1d0b2e;border:0;border-radius:999px;padding:0 22px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
+.btn.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.btn.huge{font:800 22px/1 Syne,sans-serif;min-height:64px;padding:0 44px;box-shadow:0 10px 30px rgba(255,77,61,.35)}
+.btn:disabled{opacity:.35;cursor:default;box-shadow:none}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.muted{color:var(--soft)}
+[hidden]{display:none!important}
+/* Kopf */
+.top{display:flex;align-items:center;gap:12px;padding:18px 0}
+.logo{display:flex;align-items:center;gap:10px;font:800 26px/1 Syne,sans-serif;letter-spacing:-.5px}
+.logo svg{width:44px;height:44px}
+.logo b{color:var(--coral)}
+.hero{padding:18px 0 26px}
+.hero h1{font:800 clamp(36px,7vw,60px)/1.02 Syne,sans-serif;margin:0 0 10px}
+.hero h1 em{font-style:normal;color:var(--sun)}
+.hero p{margin:0;max-width:52ch;color:var(--soft);font-size:17px}
+/* Schritte */
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;background:var(--bg2);border-radius:20px;padding:18px}
+.num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 18px Syne,sans-serif;background:var(--bg3);color:var(--soft)}
+.step.done .num{background:var(--coral);color:#1d0b2e}
+.step h2{font:800 22px/1.2 Syne,sans-serif;margin:6px 0 4px}
+.step p{margin:0 0 12px;color:var(--soft)}
+.picked{display:inline-block;margin-left:10px;font-weight:600;color:var(--sun);overflow-wrap:anywhere}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mode{background:var(--bg3);color:var(--ink);border:0;border-radius:16px;padding:14px;text-align:left;cursor:pointer;display:grid;align-content:start;justify-items:start;gap:2px;min-height:84px;box-shadow:inset 0 0 0 2px transparent}
+.mode b{font-size:17px}
+.mode span{font-size:14px;color:var(--soft)}
+.mode.on{box-shadow:inset 0 0 0 3px var(--coral);background:#4a2040}
+.mode.rec b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--coral);margin-right:8px;vertical-align:1px}
+.panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+figure{margin:0;background:#140720;border-radius:14px;overflow:hidden}
+figcaption{padding:6px 12px;font-size:14px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+figcaption span{font-weight:400;color:var(--soft)}
+canvas{display:block;width:100%;height:auto;background:#140720}
+input[type=range]{width:calc(100% - 24px);margin:8px 12px;accent-color:var(--sun)}
+details{margin:6px 0 16px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.opts{display:flex;flex-wrap:wrap;gap:8px 22px}
 .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 .chk input{width:20px;height:20px;accent-color:var(--coral)}
-.panels{display:grid;grid-template-columns:minmax(0,1fr) 180px minmax(0,1fr);gap:16px;align-items:start}
-figure{margin:0;background:var(--plum2);border-radius:14px;overflow:hidden}
-figcaption{padding:8px 14px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
-figcaption span{font-weight:400;color:#cdbcd8;font-size:14px}
-canvas{display:block;width:100%;height:auto;background:#140a1f}
-input[type=range]{width:calc(100% - 28px);margin:10px 14px;accent-color:var(--sun)}
-.meter{text-align:center;align-self:center}
-#score{font:800 clamp(36px,4vw,50px)/1 Syne,sans-serif;color:var(--sun)}
-.meter small{display:block;color:#cdbcd8;font-size:14px}
-#tip{margin-top:14px;font-weight:600;font-size:17px;min-height:3em}
-.go{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:20px}
-#status{color:#cdbcd8;font-size:15px}
-.note{margin-top:16px;background:#f6eef8;color:#1a1020;border-radius:14px;padding:16px 18px;max-width:780px}
+select{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:0;padding:0 10px;background:var(--ink);color:#1d0b2e}
+.go{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+#hint{font-weight:600}
+#status{color:var(--soft);font-size:14px;margin-top:10px}
+.note{margin-top:14px;background:var(--ink);color:#1d0b2e;border-radius:16px;padding:16px 18px}
 .note p{margin:0 0 10px}
-.note .btn{margin-right:8px}
-#count{position:absolute;inset:0;display:none;place-items:center;font:800 min(40vw,260px)/1 Syne,sans-serif;color:var(--sun);background:rgba(20,10,31,.55);pointer-events:none}
-.result{padding:34px 0 40px}
-.result h2{font:800 clamp(30px,4.5vw,44px)/1.05 Syne,sans-serif;margin:0 0 6px}
-.res-top{display:flex;flex-wrap:wrap;gap:12px 40px;align-items:flex-end;margin-bottom:22px}
-.tot{font:800 96px/0.9 Syne,sans-serif;color:var(--coral)}
-[hidden]{display:none!important}
-.res-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:32px}
-h3{font:700 18px/1.3 Figtree,sans-serif;margin:0 0 10px}
-#judge{font:800 21px/1.2 Syne,sans-serif;min-height:1.2em;margin-top:8px}
-#judge.pop{animation:pop .45s ease-out}
-@keyframes pop{0%{transform:scale(1.6);opacity:.2}100%{transform:scale(1);opacity:1}}
-@media(prefers-reduced-motion:reduce){#judge.pop{animation:none}}
-#combo{color:var(--sun);font-weight:700;min-height:1.4em}
-.stars{font-size:34px;letter-spacing:4px;color:var(--coral);line-height:1}
-#strip{display:flex;gap:2px;height:40px;border-radius:8px;overflow:hidden}
-#strip i{flex:1}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0;font-size:14px}
-.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px}
-.counts{font-weight:600;margin-top:6px}
-.bar{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:10px;align-items:center;margin:8px 0}
-.bar i{display:block;height:14px;border-radius:7px;background:var(--plum2)}
-.bar i.w{background:var(--coral)}
-.bar b{text-align:right}
-.rec{margin-top:30px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:32px;align-items:start}
-.rec video{width:100%;border-radius:14px;background:#140a1f}
-.muted{color:var(--soft)}
-footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--soft);font-size:14px}
-#play{position:fixed;inset:0;z-index:50;background:#140a1f;color:#f6eef8;display:grid;place-items:center}
+.note .muted{color:#5b4a66}
+footer{padding:30px 0 40px;color:var(--soft);font-size:14px}
+/* Spielbildschirm */
+#game{position:fixed;inset:0;z-index:40;background:#0f0518;display:flex;flex-direction:column;transition:box-shadow .3s}
+#game.hot{box-shadow:inset 0 0 0 4px var(--coral),inset 0 0 60px rgba(255,77,61,.45)}
+#game.fire{box-shadow:inset 0 0 0 5px var(--sun),inset 0 0 90px rgba(255,210,63,.45)}
+.hud{display:flex;align-items:center;gap:14px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+.pts{display:flex;align-items:baseline;gap:8px}
+#score{font:800 40px/1 Syne,sans-serif;color:var(--sun);font-variant-numeric:tabular-nums}
+.pts small{color:var(--soft)}
+#combo{font:800 18px Syne,sans-serif;color:var(--coral)}
+#combo.big{color:var(--sun)}
+.hud .sp{flex:1}
+#stopBtn{min-height:44px;padding:0 16px;font-size:15px}
+.prog{height:6px;background:var(--bg3);margin:0 14px;border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--coral),var(--sun))}
+.gstage{position:relative;flex:1;display:grid;place-items:center;overflow:hidden;margin:10px}
+#gRef canvas{width:auto;height:auto;max-width:100%;max-height:calc(100vh - 140px);border-radius:16px}
+#gMe{position:absolute;right:8px;bottom:8px;width:min(32%,360px);border-radius:14px;overflow:hidden;border:3px solid var(--coral);box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#judge{position:absolute;left:0;right:0;top:12%;text-align:center;font:800 clamp(40px,9vw,84px)/1 Syne,sans-serif;pointer-events:none;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 30px currentColor;opacity:0}
+#judge small{display:block;font-size:.4em;margin-top:6px}
+#judge.pop{animation:pop 1s ease-out forwards}
+@keyframes pop{0%{transform:scale(.4) rotate(-6deg);opacity:0}15%{transform:scale(1.15) rotate(2deg);opacity:1}30%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
+#fx{position:absolute;inset:0;pointer-events:none}
+#fx i{position:absolute;left:50%;top:22%;width:10px;height:10px;border-radius:50%;background:var(--c);animation:spark .8s ease-out forwards}
+@keyframes spark{to{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
+#count{position:absolute;inset:0;display:none;place-items:center;font:800 min(40vw,240px)/1 Syne,sans-serif;color:var(--sun);background:rgba(15,5,24,.6);pointer-events:none}
+#tip{padding:0 14px 14px;padding-bottom:max(14px,env(safe-area-inset-bottom));font-weight:700;font-size:18px;min-height:2.6em;text-align:center}
+/* Zweites Handy */
+#play{position:fixed;inset:0;z-index:50;background:#0f0518;color:var(--ink);display:grid;place-items:center}
 #play canvas{width:auto;height:auto;max-width:100vw;max-height:100vh}
 #playCount{position:absolute;inset:0;display:grid;place-items:center;font:800 min(40vw,260px)/1 Syne,sans-serif;color:var(--sun);pointer-events:none}
-#playMsg{position:absolute;top:0;left:0;right:0;padding:24px;font-size:19px;font-weight:600;text-align:center;background:rgba(20,10,31,.8)}
+#playMsg{position:absolute;top:0;left:0;right:0;padding:24px;font-size:19px;font-weight:600;text-align:center;background:rgba(15,5,24,.85)}
 #playMsg:empty{display:none}
 .pbtns{position:absolute;bottom:20px;right:20px;display:flex;gap:12px}
-.panels.pip{display:block;position:relative}
-.panels.pip>figure:last-child{position:absolute;right:10px;bottom:62px;width:36%;z-index:2;box-shadow:0 6px 24px rgba(0,0,0,.55);border:2px solid var(--coral)}
-.panels.pip>figure:last-child figcaption{display:none}
-.panels.pip .meter{position:absolute;left:10px;top:50px;z-index:2;display:block;text-align:left;background:rgba(20,10,31,.78);border-radius:12px;padding:8px 12px;max-width:58%}
-.panels.pip #score{font-size:40px}
-.panels.pip #tip{font-size:15px;min-height:0;margin-top:4px}
+/* Ergebnis */
+.res-hero{text-align:center;padding:26px 0 10px}
+.stars{display:flex;justify-content:center;gap:6px;font-size:clamp(40px,9vw,64px);line-height:1}
+.stars span{color:var(--bg3);opacity:0;transform:scale(.3);animation:star .5s ease-out forwards}
+.stars span.on{color:var(--sun);text-shadow:0 0 24px rgba(255,210,63,.6)}
+@keyframes star{to{opacity:1;transform:scale(1)}}
+.tot{font:800 clamp(64px,16vw,120px)/1 Syne,sans-serif;color:var(--coral);margin-top:10px;font-variant-numeric:tabular-nums}
+.res-hero small{display:block;color:var(--soft);font-size:16px}
+#resTitle{font:800 clamp(28px,5vw,40px)/1.1 Syne,sans-serif;margin:16px 0 6px}
+#saying{margin:0 auto 14px;max-width:46ch;color:var(--soft);font-size:17px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.chips span{background:var(--bg2);border-radius:999px;padding:6px 14px;font-weight:700;box-shadow:inset 0 0 0 2px var(--c)}
+.chips b{color:var(--c);margin-left:4px}
+.card{background:var(--bg2);border-radius:20px;padding:18px;margin-top:14px}
+.card h3{font:800 20px/1.2 Syne,sans-serif;margin:0 0 12px}
+.res-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px}
+.res-grid .card{margin-top:0}
+.res-wrap{display:grid;gap:14px;margin-top:20px}
+#strip{display:flex;gap:2px;height:44px;border-radius:10px;overflow:hidden}
+#strip i{flex:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 0;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px}
+#weak{margin:12px 0 0}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;margin:9px 0}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--violet)}
+.bar i.w{background:var(--coral)}
+.bar b{text-align:right}
+.rec{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.rec video{width:100%;border-radius:14px;background:#140720}
+.again{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:24px 0 10px}
 .hid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
-@media(max-width:820px){.panels{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.meter{grid-column:1/-1;order:-1;display:flex;gap:16px;align-items:center;text-align:left}#score{font-size:48px}#tip{margin:0}.res-grid,.rec{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.panels{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.modes{grid-template-columns:minmax(0,1fr)}.mode{min-height:64px}.res-grid,.rec{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr)}.num{display:none}#gMe{width:38%}}
+@media(prefers-reduced-motion:reduce){#judge.pop{animation:none;opacity:1}.stars span{animation:none;opacity:1;transform:none}#fx{display:none}}
 </style>
 </head>
 <body>
-<header><div class="wrap">
-<h1>Just Lentz</h1>
-<p>Lade ein Tanzvideo als Vorlage, tanz mit und sieh live, wie nah du dran bist. Am Ende bekommst du eine Auswertung und deine Aufnahme zum Verschicken an deine Tanzlehrer.</p>
-</div></header>
-
-<main class="stage">
+<div id="setup">
 <div class="wrap">
- <div class="controls">
-  <div class="ctl">
-   <span class="lbl">Vorlage</span>
-   <label class="btn" for="refFile" tabindex="0" id="refBtn">Video wählen</label>
-   <input type="file" id="refFile" accept="video/*" hidden>
-   <span id="refName" class="hint">Am besten 30 Sekunden bis 2 Minuten, ganze Person von Kopf bis Fuß im Bild.</span>
-  </div>
-  <div class="ctl">
-   <span class="lbl">Du</span>
-   <button id="camBtn" class="btn">Mit Kamera tanzen</button>
-   <button id="phoneBtn" class="btn">Mittanzen und mit Handy filmen</button>
-   <label class="btn alt" for="meFile" tabindex="0" id="meBtn">Eigene Aufnahme laden</label>
+ <header class="top"><div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#ff4d3d"/><g stroke="#1d0b2e" stroke-width="3.4" stroke-linecap="round" fill="none"><path d="M23 17 L21 29 L15 37"/><path d="M21 29 L28 33 L31 40"/><path d="M22.5 20 L14 15 L11 9"/><path d="M22.5 20 L31 21 L37 13"/></g><circle cx="25" cy="11.5" r="3.8" fill="#1d0b2e"/><g fill="#ffd23f"><circle cx="11" cy="9" r="2.4"/><circle cx="37" cy="13" r="2.4"/><circle cx="15" cy="37" r="2.4"/><circle cx="31" cy="40" r="2.4"/></g></svg><span>Just <b>Lentz</b></span></div></header>
+ <div class="hero"><h1>Tanz mit.<br><em>Sammle Punkte.</em></h1><p>Wähl ein Tanzvideo, tanz vor der Kamera mit und sieh live, wie gut du triffst. Am Ende bekommst du Sterne und ein Video für deine Tanzlehrer.</p></div>
+
+ <ol class="steps">
+  <li class="step" id="st1"><div class="num">1</div><div>
+   <h2>Tanz wählen</h2>
+   <p>Ein Video, auf dem die ganze Person von Kopf bis Fuß zu sehen ist.</p>
+   <label class="btn" for="refFile" tabindex="0" id="refBtn">Video wählen</label><input type="file" id="refFile" accept="video/*" hidden><span id="refName" class="picked"></span>
+  </div></li>
+  <li class="step" id="st2"><div class="num">2</div><div>
+   <h2>So tanzt du</h2>
+   <p>Am besten mit Kamera: Du siehst die Vorlage groß und dich klein daneben.</p>
+   <div class="modes">
+    <button id="camBtn" class="mode rec"><b>Mit Kamera</b><span>Live tanzen und Punkte sammeln</span></button>
+    <button id="phoneBtn" class="mode"><b>Zweites Handy filmt</b><span>Vorlage läuft hier, ein Handy filmt dich</span></button>
+    <label for="meFile" tabindex="0" id="meBtn" class="mode"><b>Aufnahme laden</b><span>Ein Video von dir vergleichen</span></label>
+   </div>
    <input type="file" id="meFile" accept="video/*" hidden>
-  </div>
-  <div class="ctl">
-   <label class="chk" title="Wie im Spiegel: Du stehst der Person im Video gegenüber. Gleiche Richtung: Ihr schaut in dieselbe Richtung. Automatisch: Just Lentz erkennt es selbst.">Richtung <select id="dir"><option value="auto" selected>Automatisch</option><option value="mirror">Wie im Spiegel</option><option value="same">Gleiche Richtung</option></select></label>
-   <label class="chk"><input type="checkbox" id="ghost" checked> Vorlage über mir zeigen</label>
-   <label class="chk">Tempo <select id="speed"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1" selected>100 %</option></select></label>
-  </div>
- </div>
-
- <div class="panels" id="panels">
-  <figure><figcaption>Vorlage <span id="refTime"></span></figcaption><canvas id="refCv" width="640" height="360"></canvas><input type="range" id="refSeek" min="0" max="0" step="0.05" value="0" aria-label="Vorlage spulen"></figure>
-  <div class="meter"><div><div id="score">0</div><small>Punkte</small><div id="judge"></div><div id="combo"></div></div><div id="tip">Wähle zuerst ein Vorlage-Video.</div></div>
-  <figure><figcaption>Du <span id="meTime"></span></figcaption><canvas id="meCv" width="640" height="360"></canvas><input type="range" id="meSeek" min="0" max="0" step="0.05" value="0" aria-label="Eigene Aufnahme spulen" hidden></figure>
- </div>
-
- <div class="go">
-  <button id="startBtn" class="btn big" disabled>Los geht's</button>
-  <button id="stopBtn" class="btn alt" hidden>Stopp</button>
-  <span id="status">Bewegungserkennung wird vorbereitet …</span>
- </div>
-
- <div id="camNote" class="note" hidden>
-  <p><b>Die Kamera ist in dieser Ansicht gesperrt.</b> Das liegt an claude.ai, nicht an dir. Du hast zwei Möglichkeiten:</p>
-  <p>1. Lade die Kamera-Version herunter und öffne die Datei per Doppelklick in Chrome, Edge oder Firefox. Dort funktioniert die Kamera.</p>
-  <p>2. Nimm dich mit dem Handy beim Tanzen auf und lade das Video hier mit „Eigene Aufnahme laden“.</p>
-  <button id="dlApp" class="btn">Kamera-Version herunterladen</button><span id="dlAppMsg" class="muted"></span>
- </div>
+   <div id="camNote" class="note" hidden>
+    <p><b>Die Kamera ist in dieser Ansicht gesperrt.</b> Öffne Just Lentz über <a href="https://satanz2026.github.io/tanzspiegel/">satanz2026.github.io/tanzspiegel</a>, dort geht die Kamera auch am Handy.</p>
+    <p class="muted">Oder lade die Kamera-Version herunter und öffne sie am Computer per Doppelklick.</p>
+    <button id="dlApp" class="btn">Kamera-Version herunterladen</button> <span id="dlAppMsg"></span>
+   </div>
+  </div></li>
+  <li class="step" id="st3"><div class="num">3</div><div>
+   <h2>Bereit?</h2>
+   <div class="panels" id="panels">
+    <figure><figcaption>Vorlage <span id="refTime"></span></figcaption><canvas id="refCv" width="640" height="360"></canvas><input type="range" id="refSeek" min="0" max="0" step="0.05" value="0" aria-label="Vorlage spulen"></figure>
+    <figure><figcaption>Du <span id="meTime"></span></figcaption><canvas id="meCv" width="640" height="360"></canvas><input type="range" id="meSeek" min="0" max="0" step="0.05" value="0" aria-label="Eigene Aufnahme spulen" hidden></figure>
+   </div>
+   <details><summary>Einstellungen</summary><div class="opts">
+    <label class="chk" title="Wie im Spiegel: Du stehst der Person im Video gegenüber. Gleiche Richtung: Ihr schaut in dieselbe Richtung.">Richtung <select id="dir"><option value="auto" selected>Automatisch</option><option value="mirror">Wie im Spiegel</option><option value="same">Gleiche Richtung</option></select></label>
+    <label class="chk">Tempo <select id="speed"><option value="0.5">Langsam (50 %)</option><option value="0.75">Etwas langsamer (75 %)</option><option value="1" selected>Normal</option></select></label>
+    <label class="chk"><input type="checkbox" id="ghost" checked> Vorlage als Linien über mir zeigen</label>
+   </div></details>
+   <div class="go"><button id="startBtn" class="btn huge" disabled>Los geht's</button><span id="hint">Wähle zuerst einen Tanz.</span></div>
+   <div id="status">Bewegungserkennung wird vorbereitet …</div>
+  </div></li>
+ </ol>
+ <footer>Alles läuft nur in deinem Browser. Deine Videos und dein Kamerabild werden nirgends hochgeladen.</footer>
 </div>
-<div id="count"></div>
-</main>
+</div>
+
+<div id="game" hidden>
+ <div class="hud"><div class="pts"><span id="score">0</span><small>Punkte</small></div><div id="combo"></div><div class="sp"></div><button id="stopBtn" class="btn alt">Stopp</button></div>
+ <div class="prog"><i id="gProg"></i></div>
+ <div class="gstage"><div id="gRef"></div><div id="gMe"></div><div id="judge"></div><div id="fx"></div><div id="count"></div></div>
+ <div id="tip"></div>
+</div>
+
 <div id="play" hidden>
  <canvas id="playCv" width="640" height="360"></canvas>
  <div id="playCount"></div>
  <div id="playMsg"></div>
- <div class="pbtns"><button id="playGo" class="btn big">Start</button><button id="playStop" class="btn alt">Abbrechen</button></div>
+ <div class="pbtns"><button id="playGo" class="btn huge">Start</button><button id="playStop" class="btn alt">Abbrechen</button></div>
 </div>
 
-<section id="result" class="result" hidden><div class="wrap">
- <div class="res-top">
-  <div><div class="tot" id="resScore">0</div></div>
-  <div><div class="stars" id="stars"></div><h2 id="resTitle">Richtig gut</h2><div id="counts" class="counts"></div><div id="resSub" class="muted"></div></div>
+<section id="result" hidden><div class="wrap">
+ <header class="top"><div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#ff4d3d"/><g stroke="#1d0b2e" stroke-width="3.4" stroke-linecap="round" fill="none"><path d="M23 17 L21 29 L15 37"/><path d="M21 29 L28 33 L31 40"/><path d="M22.5 20 L14 15 L11 9"/><path d="M22.5 20 L31 21 L37 13"/></g><circle cx="25" cy="11.5" r="3.8" fill="#1d0b2e"/></svg><span>Just <b>Lentz</b></span></div></header>
+ <div class="res-hero">
+  <div class="stars" id="stars"></div>
+  <div class="tot" id="resScore">0</div><small>Punkte</small>
+  <h2 id="resTitle"></h2>
+  <p id="saying"></p>
+  <div class="chips" id="counts"></div>
  </div>
- <div class="res-grid">
-  <div><h3>Dein Tanz Sekunde für Sekunde</h3><div id="strip"></div><div class="legend" id="legend"></div><p id="weak" class="muted"></p></div>
-  <div><h3>Nach Körperteilen</h3><div id="bars"></div></div>
+ <div class="again"><button id="again" class="btn huge">Nochmal tanzen</button><button id="other" class="btn alt">Anderen Tanz wählen</button></div>
+ <div class="res-wrap">
+  <div class="res-grid">
+   <div class="card"><h3>Dein Tanz Sekunde für Sekunde</h3><div id="strip"></div><div class="legend" id="legend"></div><p id="weak" class="muted"></p></div>
+   <div class="card"><h3>Deine Körperteile</h3><div id="bars"></div></div>
+  </div>
+  <div class="card rec" id="recBox" hidden>
+   <video id="recV" controls playsinline></video>
+   <div><h3>Dein Video</h3><p class="muted">Vorlage und du nebeneinander, mit Musik und Punkten. Schick es deinen Tanzlehrern, zum Beispiel per WhatsApp.</p>
+   <button id="saveRec" class="btn">Aufnahme speichern</button> <span id="saveMsg" class="muted"></span></div>
+  </div>
  </div>
- <div class="rec" id="recBox" hidden>
-  <video id="recV" controls playsinline></video>
-  <div><h3>Deine Aufnahme</h3><p class="muted">Vorlage und du nebeneinander, mit Musik. Speichere sie und schick sie deinen Tanzlehrern, zum Beispiel per WhatsApp oder E-Mail.</p>
-  <button id="saveRec" class="btn">Aufnahme speichern</button> <span id="saveMsg" class="muted"></span>
-  <p><button id="again" class="btn alt" style="color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)">Nochmal tanzen</button></p></div>
- </div>
+ <p class="muted" id="resSub" style="text-align:center;margin:20px 0 40px"></p>
 </div></section>
-
-<footer><div class="wrap">Alles läuft nur in deinem Browser. Deine Videos und dein Kamerabild werden nirgends hochgeladen. Erste Testversion.</div></footer>
 
 <video id="refV" class="hid" playsinline preload="auto"></video>
 <video id="meV" class="hid" playsinline muted preload="auto"></video>
@@ -252,6 +304,7 @@ function empty(cv,txt){const c=cv.getContext('2d');c.fillStyle='#140a1f';c.fillR
 function loop(){
   requestAnimationFrame(loop);
   const now=performance.now();
+  if(!$('game').hidden){if(refV.duration)$('gProg').style.width=(refV.currentTime/refV.duration*100).toFixed(2)+'%';if(S.shown<S.points){S.shown=Math.min(S.points,S.shown+Math.max(1,Math.ceil((S.points-S.shown)*.12)));$('score').textContent=S.shown}}
   const hasRef=!!refV.videoWidth,meSrc=S.mode&&meV.videoWidth;
   const camDisp=S.mode==='cam'; // Kamera wird gespiegelt angezeigt
   const flip=dirNow()===1;
@@ -284,7 +337,7 @@ function loop(){
   }
   if(!$('play').hidden&&refV.videoWidth){const pc=$('playCv');fit(pc,refV);if(pc.width!==1280){pc.width=1280;pc.height=Math.round(1280*refV.videoHeight/refV.videoWidth)}pc.getContext('2d').drawImage(refV,0,0,pc.width,pc.height)}
 }
-const J=[['Perfekt',.85,100,'#ffd23f'],['Super',.7,70,'#ff8a3d'],['Gut',.5,40,'#ff4d3d'],['OK',.3,15,'#b48ac9'],['Daneben',-1,0,'#5b4a66']];
+const J=[['Perfekt',.85,100,'#ffd23f'],['Super',.7,70,'#ff8a3d'],['Gut',.5,40,'#ff4d3d'],['OK',.3,15,'#b48ac9'],['Daneben',-1,0,'#8d7b9c']];
 const JB=Object.fromEntries(J.map(j=>[j[0],j]));
 // Vergleicht, wie stark sich die Körperteile in dieser Sekunde bewegen (Vorlage gegen Tänzer) und ob gehüpft wird, wo die Vorlage ruhig ist
 function motion(l,d){
@@ -306,8 +359,10 @@ function judge(){
   const l=S.samples.slice(S.jIdx),l2=S.samples.slice(S.jPrev||0);S.jPrev=S.jIdx;S.jIdx=S.samples.length;if(!l.length)return;
   const d=dirNow(),pose=l.reduce((a,x)=>a+x.s[d],0)/l.length,mot=motion(l2,d),m=(.6*pose+.4*mot.ms)*mot.bs,j=J.find(x=>m>=x[1]);
   S.combo=j[2]>=40?S.combo+1:0;const pts=Math.round(j[2]*(1+Math.min(S.combo,10)/10));S.points+=pts;S.judged.push({t:l[0].t,j:j[0]});S.lastJ=j[0];
-  $('score').textContent=S.points;const e=$('judge');e.textContent=j[0]+(pts?' +'+pts:'');e.style.color=j[3];e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');
-  $('combo').textContent=S.combo>=3?'Combo ×'+S.combo:'';
+  const e=$('judge');e.innerHTML=j[0]+'!'+(pts?'<small>+'+pts+'</small>':'');e.style.color=j[3];e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');
+  if(j[2]>=70&&!matchMedia('(prefers-reduced-motion: reduce)').matches)sparks(j[3],j[2]>=100?18:10);
+  $('combo').textContent=S.combo>=3?'Combo ×'+S.combo:'';$('combo').classList.toggle('big',S.combo>=8);
+  $('game').classList.toggle('hot',S.combo>=4&&S.combo<8);$('game').classList.toggle('fire',S.combo>=8);
 }
 function dirNow(){const v=$('dir').value;return v==='mirror'?1:v==='same'?0:(S.sum[1]>S.sum[0]?1:0)}
 function tip(d){
@@ -339,10 +394,8 @@ function startRec(){
 }
 
 // ---------- Bedienung ----------
-function pip(){$('panels').classList.toggle('pip',S.mode==='cam'&&matchMedia('(max-width:820px)').matches)}
-addEventListener('resize',pip);
-function ready(){pip();const ok=lmRef&&refV.videoWidth&&S.mode&&meV.videoWidth;$('startBtn').disabled=!ok||S.running;
-  if(!refV.videoWidth)$('tip').textContent='Wähle zuerst ein Vorlage-Video.';else if(!S.mode)$('tip').textContent='Jetzt: Kamera einschalten oder eigene Aufnahme laden.';else if(!S.running)$('tip').textContent=S.mode==='file'?(S.phoneRate?'Startpunkt gefunden. Tippe auf „Los geht’s“.':'Spule beide Videos zum gleichen Startmoment, dann „Los geht’s“.'):'Stell dich so hin, dass du ganz im Bild bist.'}
+function ready(){$('st1').classList.toggle('done',!!refV.videoWidth);$('st2').classList.toggle('done',!!(S.mode&&meV.videoWidth));$('camBtn').classList.toggle('on',S.mode==='cam');$('meBtn').classList.toggle('on',S.mode==='file');const ok=lmRef&&refV.videoWidth&&S.mode&&meV.videoWidth;$('startBtn').disabled=!ok||S.running;
+  if(!refV.videoWidth)$('hint').textContent='Wähle zuerst einen Tanz.';else if(!S.mode)$('hint').textContent='Jetzt wähle, wie du tanzt.';else if(!S.running)$('hint').textContent=S.mode==='file'?(S.phoneRate?'Startpunkt gefunden. Tippe auf „Los geht’s“.':'Spule beide Videos zum gleichen Startmoment, dann „Los geht’s“.'):'Stell dich so hin, dass du von Kopf bis Fuß im Bild bist.'}
 function loadFile(v,file){if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(file);v.load()}
 $('refFile').onchange=e=>{const f=e.target.files[0];if(!f)return;loadFile(refV,f);$('refName').textContent=f.name;S.buf=[]};
 refV.onloadedmetadata=()=>{$('refSeek').max=refV.duration||0;refV.currentTime=0;ready()};
@@ -352,7 +405,7 @@ $('meSeek').oninput=e=>{meV.currentTime=+e.target.value};
 $('meFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;stopCam();S.mode='file';S.meStart=0;S.phoneRate=0;meV.srcObject=null;loadFile(meV,f);$('meSeek').hidden=false;$('meTime').textContent=f.name;
   status('Suche die Pieptöne für den Startpunkt …');
   const b=await findBeeps(f);
-  if(b!==null){S.meStart=b+3;S.phoneRate=S.lastPhoneRate||1;$('speed').value=String(S.phoneRate);refV.currentTime=0;if(meV.readyState>=1)meV.currentTime=S.meStart;status('Startpunkt automatisch gefunden.');$('tip').textContent='Startpunkt gefunden. Tippe auf „Los geht’s“.'}
+  if(b!==null){S.meStart=b+3;S.phoneRate=S.lastPhoneRate||1;$('speed').value=String(S.phoneRate);refV.currentTime=0;if(meV.readyState>=1)meV.currentTime=S.meStart;status('Startpunkt automatisch gefunden.');$('hint').textContent='Startpunkt gefunden. Tippe auf „Los geht’s“.'}
   else{status('Keine Pieptöne gefunden. Bitte beide Videos von Hand zum gleichen Startmoment spulen.');ready()}};
 meV.onloadedmetadata=()=>{if(S.mode==='file'){$('meSeek').max=meV.duration||0;meV.currentTime=S.meStart}ready()};
 meV.onloadeddata=ready;
@@ -367,6 +420,9 @@ $('camBtn').onclick=async()=>{
 };
 $('speed').onchange=()=>{const r=+$('speed').value;refV.playbackRate=r;if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r};
 
+function enterGame(){const g=$('game');g.hidden=false;$('gRef').appendChild(refCv);$('gMe').appendChild(meCv);g.classList.remove('hot','fire');$('score').textContent='0';$('gProg').style.width='0';S.shown=0;try{const p=g.requestFullscreen?.();p&&p.catch(()=>{})}catch(e){}}
+function exitGame(){const f=document.querySelectorAll('#panels figure');f[0].insertBefore(refCv,$('refSeek'));f[1].insertBefore(meCv,$('meSeek'));$('game').hidden=true;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+function sparks(c,n){const fx=$('fx');for(let i=0;i<n;i++){const e=document.createElement('i'),a=Math.random()*6.283,r=90+Math.random()*160;e.style.cssText=`--c:${i%3?c:'#fff'};--x:${(Math.cos(a)*r).toFixed(0)}px;--y:${(Math.sin(a)*r).toFixed(0)}px`;fx.appendChild(e);setTimeout(()=>e.remove(),900)}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const BEEP=2000;
 function ac(){if(!S.ac)S.ac=S.audio?.ac||new AudioContext();return S.ac}
@@ -386,7 +442,7 @@ async function findBeeps(file){
 }
 let playAbort=false;
 $('phoneBtn').onclick=()=>{
-  if(!refV.videoWidth){$('tip').textContent='Wähle zuerst ein Vorlage-Video.';return}
+  if(!refV.videoWidth){$('hint').textContent='Wähle zuerst ein Vorlage-Video.';return}
   refV.pause();refV.currentTime=0;playAbort=false;
   $('play').hidden=false;$('playGo').hidden=false;$('playCount').textContent='';
   $('playMsg').textContent='Starte jetzt die Videoaufnahme an deinem Handy. Stell es so hin, dass du ganz im Bild bist und es die Musik hört. Dann tippe auf Start.';
@@ -404,18 +460,18 @@ function endPhone(done){
   S.phoneRun=false;playAbort=true;refV.pause();refV.currentTime=0;
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   $('play').hidden=true;
-  if(done){$('tip').textContent='Fertig! Stopp jetzt die Aufnahme am Handy und lade sie mit „Eigene Aufnahme laden“ hoch. Den Startpunkt finde ich über die Pieptöne selbst.'}
+  if(done){$('hint').textContent='Fertig! Stopp jetzt die Aufnahme am Handy und lade sie mit „Eigene Aufnahme laden“ hoch. Den Startpunkt finde ich über die Pieptöne selbst.'}
 }
 $('playStop').onclick=()=>endPhone(false);
 $('startBtn').onclick=async()=>{
-  $('result').hidden=true;$('startBtn').disabled=true;$('stopBtn').hidden=false;
+  $('result').hidden=true;$('setup').hidden=false;$('startBtn').disabled=true;$('stopBtn').hidden=false;enterGame();
   S.samples=[];S.buf=[];S.mbuf=[];S.sum=[0,0];S.ema=0;S.points=0;S.combo=0;S.judged=[];S.jIdx=0;S.jPrev=0;S.lastJ='';$('judge').textContent='';$('combo').textContent='';S.blob=null;$('score').textContent='0';
   const r=+$('speed').value;refV.playbackRate=r;if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r;
   if(refV.ended||refV.currentTime>=refV.duration-.2)refV.currentTime=0;
   if(S.mode==='file'&&(meV.ended||meV.currentTime>=meV.duration-.2)){meV.currentTime=S.meStart;refV.currentTime=0}
   S.audio?.ac.resume();
   try{await refV.play();refV.pause()}catch(e){}
-  if(S.mode==='cam'){$('panels').scrollIntoView({block:'start',behavior:'auto'});refV.currentTime=0;const cd=$('count');cd.style.display='grid';for(const n of [3,2,1]){cd.textContent=n;await sleep(900)}cd.style.display='none'}
+  if(S.mode==='cam'){refV.currentTime=0;const cd=$('count');cd.style.display='grid';for(const n of [3,2,1]){cd.textContent=n;await sleep(900)}cd.style.display='none'}
   S.nextJudge=Math.floor(refV.currentTime)+1;S.running=true;S.stopped=false;startRec();
   $('tip').textContent='Los!';
   try{await refV.play();if(S.mode==='file')await meV.play()}catch(e){console.warn(e);status('Video konnte nicht abgespielt werden.')}
@@ -426,19 +482,20 @@ meV.onended=()=>S.running&&S.mode==='file'&&finish();
 
 function finish(){
   if(!S.running)return;S.running=false;refV.pause();if(S.mode==='file')meV.pause();
-  $('stopBtn').hidden=true;ready();
+  $('stopBtn').hidden=true;exitGame();ready();
   const done=()=>showResult();
   if(S.rec&&S.rec.state!=='inactive'){S.rec.onstop=()=>{S.blob=new Blob(S.chunks,{type:S.rec.mimeType||'video/webm'});S.rec=null;done()};S.rec.stop()}else done();
 }
 function showResult(){
-  const d=dirNow(),sm=S.samples.map(x=>({t:x.t,s:x.s[d],gs:x.gs[d]}));if(sm.length<10){$('tip').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
+  const d=dirNow(),sm=S.samples.map(x=>({t:x.t,s:x.s[d],gs:x.gs[d]}));if(sm.length<10){$('hint').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
   judge();
-  const jd=S.judged;if(!jd.length){$('tip').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
-  $('resScore').textContent=S.points;
+  const jd=S.judged;if(!jd.length){$('hint').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
+  {const t0=performance.now(),P=S.points,el=$('resScore');el.textContent='0';const step=n=>{const k=Math.min(1,(n-t0)/1400);el.textContent=Math.round(P*(1-(1-k)**3));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
   const avg=jd.reduce((a,x)=>a+JB[x.j][2],0)/jd.length,st=avg>=85?5:avg>=65?4:avg>=45?3:avg>=25?2:1;
-  $('stars').textContent='★'.repeat(st)+'☆'.repeat(5-st);$('stars').setAttribute('aria-label',st+' von 5 Sternen');
+  $('stars').innerHTML=[0,1,2,3,4].map(i=>`<span class="${i<st?'on':''}" style="animation-delay:${(.3+i*.25).toFixed(2)}s">★</span>`).join('');
+  $('saying').textContent=['Jeder Anfang ist schwer. Schau dir die Vorlage nochmal in Ruhe an und probier es langsamer.','Du bist auf einem guten Weg. Die farbigen Felder unten zeigen dir, wo du noch üben kannst.','Richtig gut! Noch ein paar Durchgänge, dann sitzt der Tanz.','Super getanzt! Da fehlt nicht mehr viel zur Perfektion.','Wie gespiegelt! Deine Tanzlehrer werden staunen.'][st-1];$('stars').setAttribute('aria-label',st+' von 5 Sternen');
   $('resTitle').textContent=['Dranbleiben lohnt sich','Auf einem guten Weg','Richtig gut','Super getanzt','Wie gespiegelt!'][st-1];
-  $('counts').textContent=J.map(j=>j[0]+' '+jd.filter(x=>x.j===j[0]).length).join(' · ');
+  $('counts').innerHTML=J.map(j=>`<span style="--c:${j[3]}">${j[0]}<b>${jd.filter(x=>x.j===j[0]).length}</b></span>`).join('');
   const dur=sm[sm.length-1].t-sm[0].t;
   $('resSub').textContent='Getanzt: '+fmt(dur)+' Minuten · Tempo '+Math.round(+$('speed').value*100)+' % · '+(d===1?'wie im Spiegel':'gleiche Richtung')+($('dir').value==='auto'?' (automatisch erkannt)':'');
   $('strip').innerHTML=jd.map(x=>`<i style="background:${JB[x.j][3]}" title="${fmt(x.t)} ${x.j}"></i>`).join('');
@@ -450,7 +507,7 @@ function showResult(){
   const rows=Object.keys(NAME).filter(g=>acc[g]).map(g=>[g,Math.round(acc[g][0]/acc[g][1]*100)]),min=Math.min(...rows.map(r=>r[1]));
   $('bars').innerHTML=rows.map(([g,v])=>`<div class="bar"><span>${NAME[g]}</span><i class="${v===min?'w':''}" style="width:${v}%"></i><b>${v>=85?'top':v>=65?'gut':v>=45?'okay':'üben'}</b></div>`).join('')+(rows.length<5?'<p class="muted">Nicht erkannte Körperteile, zum Beispiel Beine außerhalb des Bildes, fehlen hier.</p>':'');
   if(S.blob&&S.blob.size){const rv=$('recV');if(rv.src)URL.revokeObjectURL(rv.src);rv.src=URL.createObjectURL(S.blob);$('recBox').hidden=false;$('saveMsg').textContent=''}else $('recBox').hidden=true;
-  $('result').hidden=false;$('result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  $('setup').hidden=true;$('result').hidden=false;window.scrollTo(0,0);
 }
 function drawChart(keys,vals){
   const svg=$('chart'),W=svg.clientWidth||600,H=200,p=28;
@@ -461,7 +518,8 @@ function drawChart(keys,vals){
    `<polygon points="${X(0)},${Y(0)} ${line} ${X(vals.length-1)},${Y(0)}" fill="#ff4d3d" fill-opacity=".18"/><polyline points="${line}" fill="none" stroke="#ff4d3d" stroke-width="3" stroke-linejoin="round"/>`+
    `<text x="${p}" y="${H-6}" font-size="12" fill="currentColor" opacity=".6">${fmt(keys[0])}</text><text x="${W-8}" y="${H-6}" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">${fmt(keys[keys.length-1]+1)}</text>`;
 }
-$('again').onclick=()=>{$('result').hidden=true;window.scrollTo({top:0});refV.currentTime=0;if(S.mode==='file')meV.currentTime=S.meStart;ready()};
+$('again').onclick=()=>{$('result').hidden=true;$('setup').hidden=false;refV.currentTime=0;if(S.mode==='file')meV.currentTime=S.meStart;ready();if(!$('startBtn').disabled)$('startBtn').click();else $('st3').scrollIntoView()};
+$('other').onclick=()=>{$('result').hidden=true;$('setup').hidden=false;window.scrollTo(0,0);ready()};
 
 async function save(blob,name,msgEl){
   if(!dl&&!window.claude&&navigator.canShare){const file=new File([blob],name,{type:blob.type||'video/mp4'});
