@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Just Lentz</title>
-<meta name="claude:search" content="Ein Tanz-Übungsspiel im Browser: Man lädt ein eigenes Tanzvideo als Vorlage, tanzt vor der Kamera oder lädt eine eigene Aufnahme, und eine Bewegungserkennung vergleicht beide Körperhaltungen live und zeigt einen Trefferwert. Am Ende gibt es eine Auswertung nach Körperteilen und die Aufnahme zum Herunterladen. Ähnlich wie Tanzspiele mit Bewegungserkennung, Posen-Vergleich, Tanztrainer.">
+<meta name="claude:search" content="Ein Tanz-Übungsspiel im Browser: Man lädt ein eigenes Tanzvideo als Vorlage, tanzt vor der Kamera oder lädt eine eigene Aufnahme, und eine Bewegungserkennung vergleicht beide Körperhaltungen live und vergibt Punkte mit Bewertungen und Combo-Bonus. Am Ende gibt es eine Auswertung nach Körperteilen und die Aufnahme zum Herunterladen. Ähnlich wie Tanzspiele mit Bewegungserkennung, Posen-Vergleich, Tanztrainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -29,14 +29,14 @@ header p{margin:0;max-width:62ch;font-size:17px}
 select{font:16px Figtree,sans-serif;min-height:44px;border-radius:10px;border:0;padding:0 10px;background:#f6eef8;color:#1a1020}
 .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 .chk input{width:20px;height:20px;accent-color:var(--coral)}
-.panels{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:16px;align-items:start}
+.panels{display:grid;grid-template-columns:minmax(0,1fr) 180px minmax(0,1fr);gap:16px;align-items:start}
 figure{margin:0;background:var(--plum2);border-radius:14px;overflow:hidden}
 figcaption{padding:8px 14px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
 figcaption span{font-weight:400;color:#cdbcd8;font-size:14px}
 canvas{display:block;width:100%;height:auto;background:#140a1f}
 input[type=range]{width:calc(100% - 28px);margin:10px 14px;accent-color:var(--sun)}
 .meter{text-align:center;align-self:center}
-#score{font:800 64px/1 Syne,sans-serif;color:var(--sun)}
+#score{font:800 clamp(36px,4vw,50px)/1 Syne,sans-serif;color:var(--sun)}
 .meter small{display:block;color:#cdbcd8;font-size:14px}
 #tip{margin-top:14px;font-weight:600;font-size:17px;min-height:3em}
 .go{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:20px}
@@ -52,8 +52,18 @@ input[type=range]{width:calc(100% - 28px);margin:10px 14px;accent-color:var(--su
 [hidden]{display:none!important}
 .res-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:32px}
 h3{font:700 18px/1.3 Figtree,sans-serif;margin:0 0 10px}
-#chart{width:100%;height:200px;display:block}
-.bar{display:grid;grid-template-columns:9em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:8px 0}
+#judge{font:800 21px/1.2 Syne,sans-serif;min-height:1.2em;margin-top:8px}
+#judge.pop{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(1.6);opacity:.2}100%{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){#judge.pop{animation:none}}
+#combo{color:var(--sun);font-weight:700;min-height:1.4em}
+.stars{font-size:34px;letter-spacing:4px;color:var(--coral);line-height:1}
+#strip{display:flex;gap:2px;height:40px;border-radius:8px;overflow:hidden}
+#strip i{flex:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px}
+.counts{font-weight:600;margin-top:6px}
+.bar{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:10px;align-items:center;margin:8px 0}
 .bar i{display:block;height:14px;border-radius:7px;background:var(--plum2)}
 .bar i.w{background:var(--coral)}
 .bar b{text-align:right}
@@ -109,7 +119,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--soft);fo
 
  <div class="panels" id="panels">
   <figure><figcaption>Vorlage <span id="refTime"></span></figcaption><canvas id="refCv" width="640" height="360"></canvas><input type="range" id="refSeek" min="0" max="0" step="0.05" value="0" aria-label="Vorlage spulen"></figure>
-  <div class="meter"><div><div id="score">–</div><small>Treffer</small></div><div id="tip">Wähle zuerst ein Vorlage-Video.</div></div>
+  <div class="meter"><div><div id="score">0</div><small>Punkte</small><div id="judge"></div><div id="combo"></div></div><div id="tip">Wähle zuerst ein Vorlage-Video.</div></div>
   <figure><figcaption>Du <span id="meTime"></span></figcaption><canvas id="meCv" width="640" height="360"></canvas><input type="range" id="meSeek" min="0" max="0" step="0.05" value="0" aria-label="Eigene Aufnahme spulen" hidden></figure>
  </div>
 
@@ -138,10 +148,10 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--soft);fo
 <section id="result" class="result" hidden><div class="wrap">
  <div class="res-top">
   <div><div class="tot" id="resScore">0</div></div>
-  <div><h2 id="resTitle">Richtig gut</h2><div id="resSub" class="muted"></div></div>
+  <div><div class="stars" id="stars"></div><h2 id="resTitle">Richtig gut</h2><div id="counts" class="counts"></div><div id="resSub" class="muted"></div></div>
  </div>
  <div class="res-grid">
-  <div><h3>Treffer im Verlauf</h3><svg id="chart" role="img" aria-label="Treffer über die Zeit"></svg><p id="weak" class="muted"></p></div>
+  <div><h3>Dein Tanz Sekunde für Sekunde</h3><div id="strip"></div><div class="legend" id="legend"></div><p id="weak" class="muted"></p></div>
   <div><h3>Nach Körperteilen</h3><div id="bars"></div></div>
  </div>
  <div class="rec" id="recBox" hidden>
@@ -262,12 +272,22 @@ function loop(){
       const sc=best.map(b=>b?b.s:0);
       S.samples.push({t:refV.currentTime,s:sc,gs:best.map(b=>b?b.gs:{}),seen:!!ml});
       S.sum[0]+=sc[0];S.sum[1]+=sc[1];
-      S.ema=S.ema*.9+sc[dirNow()]*.1;$('score').textContent=Math.round(S.ema*100);
+      S.ema=S.ema*.9+sc[dirNow()]*.1;
     }
+    if(refV.currentTime>=S.nextJudge){judge();S.nextJudge=Math.floor(refV.currentTime)+1}
     if(now-S.lastTip>1200){S.lastTip=now;tip(dirNow())}
     if(S.rec)composite();
   }
   if(!$('play').hidden&&refV.videoWidth){const pc=$('playCv');fit(pc,refV);if(pc.width!==1280){pc.width=1280;pc.height=Math.round(1280*refV.videoHeight/refV.videoWidth)}pc.getContext('2d').drawImage(refV,0,0,pc.width,pc.height)}
+}
+const J=[['Perfekt',.85,100,'#ffd23f'],['Super',.7,70,'#ff8a3d'],['Gut',.5,40,'#ff4d3d'],['OK',.3,15,'#b48ac9'],['Daneben',-1,0,'#5b4a66']];
+const JB=Object.fromEntries(J.map(j=>[j[0],j]));
+function judge(){
+  const l=S.samples.slice(S.jIdx);S.jIdx=S.samples.length;if(!l.length)return;
+  const d=dirNow(),m=l.reduce((a,x)=>a+x.s[d],0)/l.length,j=J.find(x=>m>=x[1]);
+  S.combo=j[2]>=40?S.combo+1:0;const pts=Math.round(j[2]*(1+Math.min(S.combo,10)/10));S.points+=pts;S.judged.push({t:l[0].t,j:j[0]});S.lastJ=j[0];
+  $('score').textContent=S.points;const e=$('judge');e.textContent=j[0]+(pts?' +'+pts:'');e.style.color=j[3];e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');
+  $('combo').textContent=S.combo>=3?'Combo ×'+S.combo:'';
 }
 function dirNow(){const v=$('dir').value;return v==='mirror'?1:v==='same'?0:(S.sum[1]>S.sum[0]?1:0)}
 function tip(d){
@@ -283,7 +303,7 @@ function composite(){
   const c=cmp.getContext('2d'),W=cmp.width,H=cmp.height,top=64,half=W/2;
   c.fillStyle='#2a1240';c.fillRect(0,0,W,H);
   for(const [cv,x] of [[refCv,0],[meCv,half]]){const k=Math.min((half-16)/cv.width,(H-top-12)/cv.height),w=cv.width*k,h=cv.height*k;c.drawImage(cv,x+(half-w)/2,top+(H-top-h)/2,w,h)}
-  c.fillStyle='#ffd23f';c.font='700 28px Figtree,sans-serif';c.textAlign='left';c.fillText('Vorlage',16,42);c.textAlign='right';c.fillText('Treffer '+Math.round(S.ema*100),W-16,42);
+  c.fillStyle='#ffd23f';c.font='700 28px Figtree,sans-serif';c.textAlign='left';c.fillText('Vorlage',16,42);c.textAlign='right';c.fillText((S.lastJ?S.lastJ+'   ':'')+'Punkte '+S.points,W-16,42);
   c.fillStyle='#ff4d3d';c.textAlign='left';c.fillText('Ich',half+8,42);
 }
 function startRec(){
@@ -369,14 +389,14 @@ function endPhone(done){
 $('playStop').onclick=()=>endPhone(false);
 $('startBtn').onclick=async()=>{
   $('result').hidden=true;$('startBtn').disabled=true;$('stopBtn').hidden=false;
-  S.samples=[];S.buf=[];S.mbuf=[];S.sum=[0,0];S.ema=0;S.blob=null;$('score').textContent='0';
+  S.samples=[];S.buf=[];S.mbuf=[];S.sum=[0,0];S.ema=0;S.points=0;S.combo=0;S.judged=[];S.jIdx=0;S.lastJ='';$('judge').textContent='';$('combo').textContent='';S.blob=null;$('score').textContent='0';
   const r=+$('speed').value;refV.playbackRate=r;if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r;
   if(refV.ended||refV.currentTime>=refV.duration-.2)refV.currentTime=0;
   if(S.mode==='file'&&(meV.ended||meV.currentTime>=meV.duration-.2)){meV.currentTime=S.meStart;refV.currentTime=0}
   S.audio?.ac.resume();
   try{await refV.play();refV.pause()}catch(e){}
   if(S.mode==='cam'){$('panels').scrollIntoView({block:'start',behavior:'auto'});refV.currentTime=0;const cd=$('count');cd.style.display='grid';for(const n of [3,2,1]){cd.textContent=n;await sleep(900)}cd.style.display='none'}
-  S.running=true;S.stopped=false;startRec();
+  S.nextJudge=Math.floor(refV.currentTime)+1;S.running=true;S.stopped=false;startRec();
   $('tip').textContent='Los!';
   try{await refV.play();if(S.mode==='file')await meV.play()}catch(e){console.warn(e);status('Video konnte nicht abgespielt werden.')}
 };
@@ -392,21 +412,23 @@ function finish(){
 }
 function showResult(){
   const d=dirNow(),sm=S.samples.map(x=>({t:x.t,s:x.s[d],gs:x.gs[d]}));if(sm.length<10){$('tip').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
-  const tot=Math.round(sm.reduce((a,x)=>a+x.s,0)/sm.length*100);
-  $('resScore').textContent=tot;
-  $('resTitle').textContent=tot>=85?'Wie gespiegelt!':tot>=70?'Richtig gut':tot>=50?'Auf einem guten Weg':'Dranbleiben lohnt sich';
+  judge();
+  const jd=S.judged;if(!jd.length){$('tip').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
+  $('resScore').textContent=S.points;
+  const avg=jd.reduce((a,x)=>a+JB[x.j][2],0)/jd.length,st=avg>=85?5:avg>=65?4:avg>=45?3:avg>=25?2:1;
+  $('stars').textContent='★'.repeat(st)+'☆'.repeat(5-st);$('stars').setAttribute('aria-label',st+' von 5 Sternen');
+  $('resTitle').textContent=['Dranbleiben lohnt sich','Auf einem guten Weg','Richtig gut','Super getanzt','Wie gespiegelt!'][st-1];
+  $('counts').textContent=J.map(j=>j[0]+' '+jd.filter(x=>x.j===j[0]).length).join(' · ');
   const dur=sm[sm.length-1].t-sm[0].t;
   $('resSub').textContent='Getanzt: '+fmt(dur)+' Minuten · Tempo '+Math.round(+$('speed').value*100)+' % · '+(d===1?'wie im Spiegel':'gleiche Richtung')+($('dir').value==='auto'?' (automatisch erkannt)':'');
-  // Verlauf in Sekunden
-  const sec={};for(const x of sm){const k=Math.floor(x.t);(sec[k]=sec[k]||[]).push(x.s)}
-  const keys=Object.keys(sec).map(Number).sort((a,b)=>a-b),vals=keys.map(k=>sec[k].reduce((a,b)=>a+b,0)/sec[k].length);
-  drawChart(keys,vals);
-  let wi=-1,wv=2;const n=Math.min(4,vals.length);for(let i=0;i+n<=vals.length;i++){const v=vals.slice(i,i+n).reduce((a,b)=>a+b,0)/n;if(v<wv){wv=v;wi=i}}
-  $('weak').textContent=wi>=0&&wv<.75?'Am meisten Übung braucht die Stelle von '+fmt(keys[wi])+' bis '+fmt(keys[wi+n-1]+1)+'.':'Keine schwache Stelle, sehr gleichmäßig.';
+  $('strip').innerHTML=jd.map(x=>`<i style="background:${JB[x.j][3]}" title="${fmt(x.t)} ${x.j}"></i>`).join('');
+  $('legend').innerHTML=J.map(j=>`<span style="--c:${j[3]}">${j[0]}</span>`).join('');
+  let wi=-1,wv=1e9;const n=Math.min(4,jd.length);for(let i=0;i+n<=jd.length;i++){const v=jd.slice(i,i+n).reduce((a,x)=>a+JB[x.j][2],0)/n;if(v<wv){wv=v;wi=i}}
+  $('weak').textContent=wi>=0&&wv<60?'Am meisten Übung braucht die Stelle von '+fmt(jd[wi].t)+' bis '+fmt(jd[wi+n-1].t+1)+'.':'Keine schwache Stelle, sehr gleichmäßig.';
   const flip=d===1,acc={};
   for(const x of sm)for(const g in x.gs){const d=flip?MIRG[g]:g;acc[d]=acc[d]||[0,0];acc[d][0]+=x.gs[g];acc[d][1]++}
   const rows=Object.keys(NAME).filter(g=>acc[g]).map(g=>[g,Math.round(acc[g][0]/acc[g][1]*100)]),min=Math.min(...rows.map(r=>r[1]));
-  $('bars').innerHTML=rows.map(([g,v])=>`<div class="bar"><span>${NAME[g]}</span><i class="${v===min?'w':''}" style="width:${v}%"></i><b>${v}</b></div>`).join('')+(rows.length<5?'<p class="muted">Nicht erkannte Körperteile, zum Beispiel Beine außerhalb des Bildes, fehlen hier.</p>':'');
+  $('bars').innerHTML=rows.map(([g,v])=>`<div class="bar"><span>${NAME[g]}</span><i class="${v===min?'w':''}" style="width:${v}%"></i><b>${v>=85?'top':v>=65?'gut':v>=45?'okay':'üben'}</b></div>`).join('')+(rows.length<5?'<p class="muted">Nicht erkannte Körperteile, zum Beispiel Beine außerhalb des Bildes, fehlen hier.</p>':'');
   if(S.blob&&S.blob.size){const rv=$('recV');if(rv.src)URL.revokeObjectURL(rv.src);rv.src=URL.createObjectURL(S.blob);$('recBox').hidden=false;$('saveMsg').textContent=''}else $('recBox').hidden=true;
   $('result').hidden=false;$('result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 }
