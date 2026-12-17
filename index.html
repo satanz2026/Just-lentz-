@@ -269,14 +269,14 @@ function feats(lm,asp,flip){
   for(const g in GROUPS)f[g]=GROUPS[g].map(([a,b])=>{const p=pt(lm,a,asp,flip),q=pt(lm,b,asp,flip);if(!p||!q)return null;const dx=q.x-p.x,dy=q.y-p.y,n=Math.hypot(dx,dy);return n>1e-4?[dx/n,dy/n]:null});
   return f;
 }
-const GW={la:1.5,ra:1.5,ll:1,rl:1,tb:.6};
+const GW={la:2,ra:2,ll:1,rl:1,tb:.5};
 const ang=(v,u)=>Math.acos(Math.max(-1,Math.min(1,v[0]*u[0]+v[1]*u[1])))*180/Math.PI;
 function hipY(lm,asp){const a=anchor(lm,asp,1,false);return a.y/a.len}
 function compare(fr,fm){
   // strenger: ab 8° Abweichung gibt es Abzug, ab 45° nichts mehr; fehlt beim Tänzer ein Körperteil, das die Vorlage zeigt, zählt es als 0
   const gs={};let sum=0,w=0;
   for(const g in GROUPS){let s=0,c=0;
-    fr[g].forEach((v,i)=>{if(!v)return;const u=fm[g][i];c++;if(u){const d=ang(v,u);s+=Math.max(0,Math.min(1,1-(d-8)/37))}});
+    fr[g].forEach((v,i)=>{if(!v)return;const u=fm[g][i];c++;if(u){const d=ang(v,u);s+=Math.max(0,Math.min(1,1-(d-8)/32))}});
     if(c){gs[g]=s/c;sum+=gs[g]*GW[g];w+=GW[g]}}
   return w>=2?{s:sum/w,gs}:null;
 }
@@ -337,7 +337,7 @@ function loop(){
   }
   if(!$('play').hidden&&refV.videoWidth){const pc=$('playCv');fit(pc,refV);if(pc.width!==1280){pc.width=1280;pc.height=Math.round(1280*refV.videoHeight/refV.videoWidth)}pc.getContext('2d').drawImage(refV,0,0,pc.width,pc.height)}
 }
-const J=[['Perfekt',.85,100,'#f5a623'],['Super',.7,70,'#6f9bd1'],['Gut',.5,40,'#3fae6a'],['OK',.3,15,'#aab2c0'],['Daneben',-1,0,'#e0614f']];
+const J=[['Perfekt',.85,100,'#f5a623'],['Super',.7,70,'#6f9bd1'],['Gut',.55,40,'#3fae6a'],['OK',.35,15,'#aab2c0'],['Daneben',-1,0,'#e0614f']];
 const JB=Object.fromEntries(J.map(j=>[j[0],j]));
 // Vergleicht, wie stark sich die Körperteile in dieser Sekunde bewegen (Vorlage gegen Tänzer) und ob gehüpft wird, wo die Vorlage ruhig ist
 function motion(l,d){
@@ -357,7 +357,7 @@ function motion(l,d){
 }
 function judge(){
   const l=S.samples.slice(S.jIdx),l2=S.samples.slice(S.jPrev||0);S.jPrev=S.jIdx;S.jIdx=S.samples.length;if(!l.length)return;
-  const d=dirNow(),pose=l.reduce((a,x)=>a+x.s[d],0)/l.length,mot=motion(l2,d),m=(.6*pose+.4*mot.ms)*mot.bs,j=J.find(x=>m>=x[1]);
+  const d=dirNow(),pose=l.reduce((a,x)=>a+x.s[d],0)/l.length,mot=motion(l2,d),m=pose*(.55+.45*mot.ms)*mot.bs,j=J.find(x=>m>=x[1]);
   S.combo=j[2]>=40?S.combo+1:0;const pts=Math.round(j[2]*(1+Math.min(S.combo,10)/10));S.points+=pts;S.judged.push({t:l[0].t,j:j[0]});S.lastJ=j[0];
   const e=$('judge');e.innerHTML=j[0]+'!'+(pts?'<small>+'+pts+'</small>':'');e.style.color=j[3];e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');
   if(j[2]>=70&&!matchMedia('(prefers-reduced-motion: reduce)').matches)sparks(j[3],j[2]>=100?18:10);
@@ -385,8 +385,7 @@ function startRec(){
   if(typeof MediaRecorder==='undefined')return;
   cmp=document.createElement('canvas');cmp.width=1280;cmp.height=720;composite();
   const st=cmp.captureStream(30);
-  try{if(!S.audio){const ac=new AudioContext(),src=ac.createMediaElementSource(refV),dst=ac.createMediaStreamDestination();src.connect(ac.destination);src.connect(dst);S.audio={ac,dst}}
-    S.audio.ac.resume();S.audio.dst.stream.getAudioTracks().forEach(t=>st.addTrack(t))}catch(e){console.warn('Ton nicht aufnehmbar',e)}
+  try{initAudio();S.audio.dst.stream.getAudioTracks().forEach(t=>st.addTrack(t))}catch(e){console.warn('Ton nicht aufnehmbar',e)}
   const types=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
   const type=types.find(t=>MediaRecorder.isTypeSupported(t))||'';S.ext=type.includes('mp4')?'mp4':'webm';
   S.chunks=[];try{S.rec=new MediaRecorder(st,type?{mimeType:type,videoBitsPerSecond:4e6}:{})}catch(e){S.rec=null;return}
@@ -425,7 +424,12 @@ function exitGame(){const f=document.querySelectorAll('#panels figure');f[0].ins
 function sparks(c,n){const fx=$('fx');for(let i=0;i<n;i++){const e=document.createElement('i'),a=Math.random()*6.283,r=90+Math.random()*160;e.style.cssText=`--c:${i%3?c:'#fff'};--x:${(Math.cos(a)*r).toFixed(0)}px;--y:${(Math.sin(a)*r).toFixed(0)}px`;fx.appendChild(e);setTimeout(()=>e.remove(),900)}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const BEEP=2000;
-function ac(){if(!S.ac)S.ac=S.audio?.ac||new AudioContext();return S.ac}
+function ac(){if(!S.ac)S.ac=new AudioContext();return S.ac}
+// Musik der Vorlage über Web Audio leiten (Lautsprecher + Aufnahme). Muss direkt im Tipp auf „Los“ passieren, sonst bleibt der Ton stumm.
+function initAudio(){
+  if(!S.audio){const a=ac(),src=a.createMediaElementSource(refV),dst=a.createMediaStreamDestination();src.connect(a.destination);src.connect(dst);S.audio={ac:a,dst}}
+  if(S.audio.ac.state!=='running')S.audio.ac.resume().catch(()=>{});
+}
 function beep(){const a=ac(),o=a.createOscillator(),g=a.createGain(),t=a.currentTime;o.frequency.value=BEEP;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.6,t+.01);g.gain.setValueAtTime(.6,t+.24);g.gain.linearRampToValueAtTime(0,t+.26);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.3)}
 // Sucht drei Pieptöne im Abstand von etwa 1 Sekunde und gibt die Zeit des ersten zurück
 async function findBeeps(file){
@@ -469,7 +473,8 @@ $('startBtn').onclick=async()=>{
   const r=+$('speed').value;refV.playbackRate=r;if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r;
   if(refV.ended||refV.currentTime>=refV.duration-.2)refV.currentTime=0;
   if(S.mode==='file'&&(meV.ended||meV.currentTime>=meV.duration-.2)){meV.currentTime=S.meStart;refV.currentTime=0}
-  S.audio?.ac.resume();
+  try{initAudio()}catch(e){console.warn('Ton',e)}
+  refV.muted=false;refV.volume=1;
   try{await refV.play();refV.pause()}catch(e){}
   if(S.mode==='cam'){refV.currentTime=0;const cd=$('count');cd.style.display='grid';for(const n of [3,2,1]){cd.textContent=n;await sleep(900)}cd.style.display='none'}
   S.nextJudge=Math.floor(refV.currentTime)+1;S.running=true;S.stopped=false;startRec();
