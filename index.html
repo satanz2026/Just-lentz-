@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tanzspiegel</title>
+<title>Just Lentz</title>
 <meta name="claude:search" content="Ein Tanz-Übungsspiel im Browser: Man lädt ein eigenes Tanzvideo als Vorlage, tanzt vor der Kamera oder lädt eine eigene Aufnahme, und eine Bewegungserkennung vergleicht beide Körperhaltungen live und zeigt einen Trefferwert. Am Ende gibt es eine Auswertung nach Körperteilen und die Aufnahme zum Herunterladen. Ähnlich wie Tanzspiele mit Bewegungserkennung, Posen-Vergleich, Tanztrainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
@@ -80,7 +80,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--soft);fo
 </head>
 <body>
 <header><div class="wrap">
-<h1>Tanzspiegel</h1>
+<h1>Just Lentz</h1>
 <p>Lade ein Tanzvideo als Vorlage, tanz mit und sieh live, wie nah du dran bist. Am Ende bekommst du eine Auswertung und deine Aufnahme zum Verschicken an deine Tanzlehrer.</p>
 </div></header>
 
@@ -101,7 +101,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--soft);fo
    <input type="file" id="meFile" accept="video/*" hidden>
   </div>
   <div class="ctl">
-   <label class="chk" title="Wie im Spiegel: Du stehst der Person im Video gegenüber. Gleiche Richtung: Ihr schaut in dieselbe Richtung. Automatisch: Der Tanzspiegel erkennt es selbst.">Richtung <select id="dir"><option value="auto" selected>Automatisch</option><option value="mirror">Wie im Spiegel</option><option value="same">Gleiche Richtung</option></select></label>
+   <label class="chk" title="Wie im Spiegel: Du stehst der Person im Video gegenüber. Gleiche Richtung: Ihr schaut in dieselbe Richtung. Automatisch: Just Lentz erkennt es selbst.">Richtung <select id="dir"><option value="auto" selected>Automatisch</option><option value="mirror">Wie im Spiegel</option><option value="same">Gleiche Richtung</option></select></label>
    <label class="chk"><input type="checkbox" id="ghost" checked> Vorlage über mir zeigen</label>
    <label class="chk">Tempo <select id="speed"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1" selected>100 %</option></select></label>
   </div>
@@ -430,7 +430,7 @@ async function save(blob,name,msgEl){
 }
 if(!window.claude&&navigator.canShare)$('saveRec').textContent='Aufnahme teilen oder speichern';
 $('saveRec').onclick=()=>{if(!S.blob)return;const d=new Date(),p=n=>String(n).padStart(2,'0');save(S.blob,`tanz-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${S.ext}`,$('saveMsg'))};
-$('dlApp').onclick=async()=>{try{const r=await fetch(new URL('standalone.html',location.href));if(!r.ok)throw 0;await save(new Blob([await r.text()],{type:'text/html'}),'tanzspiegel.html',$('dlAppMsg'))}catch(e){$('dlAppMsg').textContent='Download hat nicht geklappt.'}};
+$('dlApp').onclick=async()=>{try{const r=await fetch(new URL('standalone.html',location.href));if(!r.ok)throw 0;await save(new Blob([await r.text()],{type:'text/html'}),'just-lentz.html',$('dlAppMsg'))}catch(e){$('dlAppMsg').textContent='Download hat nicht geklappt.'}};
 
 empty(refCv,'Noch kein Vorlage-Video');empty(meCv,'Kamera oder Aufnahme fehlt');
 if(LOCAL)$('dlApp').hidden=true;

@@ -1,4 +1,4 @@
-# Tanzspiegel
+# Just Lentz
 
 Tanz-Übungsseite: Vorlage-Video laden, mit der Kamera mittanzen, Bewegungserkennung (MediaPipe Pose) vergleicht live und gibt Punkte. Die Aufnahme (Vorlage und Tänzer nebeneinander) kann geteilt werden.
 
