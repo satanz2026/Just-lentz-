@@ -128,6 +128,21 @@ footer{padding:30px 0 40px;color:var(--soft);font-size:14px}
 .rec video{width:100%;border-radius:14px;background:#08193a}
 .again{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:24px 0 10px}
 .hid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+/* Tanzliste und YouTube-Vorlage */
+.dances{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:6px}
+.dance{background:var(--bg3);color:var(--ink);border:0;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;text-align:left;font:inherit;display:block}
+.dance img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#08193a}
+.dance b{display:block;padding:10px 12px;font-size:16px;line-height:1.3}
+.dance.on{box-shadow:0 0 0 3px var(--coral);background:#1d4f99}
+.own{font-size:14px;margin:6px 0 0!important}
+.own label{color:var(--sun);text-decoration:underline;cursor:pointer;font-weight:700}
+#ytBox{position:absolute;left:0;top:0;width:10px;height:10px;z-index:1;background:#000;overflow:hidden;visibility:hidden}
+#ytBox iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
+#ytOv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:transparent}
+#ytShield{position:absolute;inset:0}
+#ytShield.off{display:none}
+#ytBack{position:fixed;inset:0;background:#071631}
+#game.yt,#play.yt{background:transparent}
 @media(max-width:720px){.modes{grid-template-columns:minmax(0,1fr)}.mode{min-height:64px}.res-grid,.rec{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr)}.num{display:none}#gMe{width:38%}}
 @media(prefers-reduced-motion:reduce){#judge.pop{animation:none;opacity:1}.stars span{animation:none;opacity:1;transform:none}#fx{display:none}}
 </style>
@@ -141,8 +156,9 @@ footer{padding:30px 0 40px;color:var(--soft);font-size:14px}
  <ol class="steps">
   <li class="step" id="st1"><div class="num">1</div><div>
    <h2>Tanz wählen</h2>
-   <p>Ein Video, auf dem die ganze Person von Kopf bis Fuß zu sehen ist.</p>
-   <label class="btn" for="refFile" tabindex="0" id="refBtn">Video wählen</label><input type="file" id="refFile" accept="video/*" hidden><span id="refName" class="picked"></span>
+   <p>Such dir einen Tanz aus der Liste aus.</p>
+   <div id="danceList" class="dances"><p class="muted">Tänze werden geladen …</p></div>
+   <p class="own">Oder ein eigenes Video vom Gerät (die ganze Person von Kopf bis Fuß im Bild): <label for="refFile" tabindex="0" id="refBtn">Video wählen</label><input type="file" id="refFile" accept="video/*" hidden><span id="refName" class="picked"></span></p>
   </div></li>
   <li class="step" id="st2"><div class="num">2</div><div>
    <h2>So tanzt du</h2>
@@ -216,6 +232,8 @@ footer{padding:30px 0 40px;color:var(--soft);font-size:14px}
  <p class="muted" id="resSub" style="text-align:center;margin:20px 0 40px"></p>
 </div></section>
 
+<div id="ytBack" hidden></div>
+<div id="ytBox"><div id="yt"></div><canvas id="ytOv" width="640" height="360"></canvas><div id="ytShield"></div></div>
 <video id="refV" class="hid" playsinline preload="auto"></video>
 <video id="meV" class="hid" playsinline muted preload="auto"></video>
 
@@ -240,6 +258,102 @@ const cacheR={t:-1,lm:null},cacheM={t:-1,lm:null};
 const status=t=>$('status').textContent=t;
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const ts=()=>{let t=performance.now();if(t<=lastTs)t=lastTs+.01;return lastTs=t};
+
+// ---------- Tänze aus der Liste (YouTube + vorberechnete Bewegungen) ----------
+// Jeder Tanz ist eine kleine Datei in taenze/: Titel, YouTube-ID und die Körperpunkte der Vorlage (10 mal pro Sekunde).
+// Das YouTube-Bild kann der Browser nicht auswerten, deshalb werden die Bewegungen einmal vorab berechnet (tanz-hinzufuegen.html).
+const DATA=LOCAL?'https://satanz2026.github.io/tanzspiegel/taenze/':new URL('taenze/',location.href).href;
+const LMI=[0,11,12,13,14,15,16,23,24,25,26,27,28];
+const R={dance:null,p:null,ok:false,state:-1,rate:1,raw:null,base:0,at:0,lc:new Map()};
+const isYT=()=>!!R.dance;
+const hasRef=()=>isYT()?R.ok:!!refV.videoWidth;
+const refAsp=()=>isYT()?R.dance.w/R.dance.h:refV.videoWidth/refV.videoHeight;
+const refDur=()=>isYT()?R.dance.dauer:refV.duration;
+let ytApi=null;
+function loadYT(){
+  if(ytApi)return ytApi;
+  return ytApi=new Promise((res,rej)=>{
+    if(window.YT&&YT.Player)return res();
+    const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{prev&&prev();res()};
+    const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytApi=null;rej(new Error('YouTube nicht erreichbar'))};document.head.appendChild(s);
+  });
+}
+// Zeit des YouTube-Players. Der Player meldet seine Zeit nur in Abständen, dazwischen wird weitergezählt.
+function ytTime(){
+  const p=R.p;if(!p||!p.getCurrentTime)return 0;
+  const t=p.getCurrentTime()||0,now=performance.now();
+  if(R.state!==1){R.raw=t;R.base=t;R.at=now;return t}
+  if(t!==R.raw){R.raw=t;R.base=t;R.at=now}
+  return R.base+(now-R.at)/1000*R.rate;
+}
+function refT(){
+  if(!isYT())return refV.currentTime;
+  if(S.running&&S.mode==='file'&&S.fc)return S.fc.ra+(meV.currentTime-S.fc.ma)*S.fc.k; // eigene Aufnahme gibt den Takt vor
+  return ytTime();
+}
+function refPlay(){if(!isYT())return refV.play();R.p.unMute();R.p.setVolume(100);R.p.playVideo();return Promise.resolve()}
+function refPause(){if(isYT())R.p&&R.p.pauseVideo&&R.p.pauseVideo();else refV.pause()}
+function refSeek(t){if(isYT()){if(R.p&&R.p.seekTo){R.p.seekTo(t,true);R.raw=null;R.base=t;R.at=performance.now()}}else refV.currentTime=t}
+function refRate(r){if(isYT()){R.rate=r;R.p&&R.p.setPlaybackRate&&R.p.setPlaybackRate(r)}else refV.playbackRate=r}
+function frameLm(i){
+  if(R.lc.has(i))return R.lc.get(i);
+  const f=R.dance.f[i];let lm=null;
+  if(f&&f.length){lm=Array.from({length:33},()=>({x:0,y:0,visibility:0}));LMI.forEach((k,j)=>{lm[k]={x:f[j*3]/1000,y:f[j*3+1]/1000,visibility:f[j*3+2]/9}})}
+  R.lc.set(i,lm);return lm;
+}
+function poseAt(t){
+  const x=(t+(R.dance.versatz||0))*R.dance.fps,i=Math.floor(x),k=x-i;if(i<0)return null;
+  const a=frameLm(i),b=frameLm(i+1);
+  if(!a||!b)return k<.5?a:b;
+  return a.map((p,j)=>{const q=b[j];return {x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k,visibility:Math.min(p.visibility,q.visibility)}});
+}
+async function loadList(){
+  const box=$('danceList');
+  try{
+    const r=await fetch(DATA+'liste.json',{cache:'no-cache'});if(!r.ok)throw new Error(r.status);
+    const list=await r.json();
+    if(!list.length){box.innerHTML='<p class="muted">Noch keine Tänze hinterlegt. Wähle unten ein eigenes Video.</p>';return}
+    box.innerHTML='';
+    for(const d of list){const b=document.createElement('button');b.className='dance';b.type='button';
+      const img=document.createElement('img');img.alt='';img.loading='lazy';img.src='https://i.ytimg.com/vi/'+encodeURIComponent(d.youtube)+'/mqdefault.jpg';
+      const t=document.createElement('b');t.textContent=d.titel;b.append(img,t);b.onclick=()=>pickDance(d,b);box.appendChild(b)}
+  }catch(e){console.warn(e);box.innerHTML='<p class="muted">Die Tanzliste konnte nicht geladen werden. Prüfe die Internetverbindung oder wähle unten ein eigenes Video.</p>'}
+}
+async function pickDance(d,btn){
+  if(S.running)return;
+  document.querySelectorAll('.dance').forEach(x=>x.classList.toggle('on',x===btn));
+  if(refV.getAttribute('src')){URL.revokeObjectURL(refV.src);refV.removeAttribute('src');refV.load()}
+  $('refName').textContent='';$('refFile').value='';
+  R.ok=false;R.dance=null;R.lc=new Map();ready();
+  status('„'+d.titel+'“ wird geladen …');
+  try{
+    const [data]=await Promise.all([fetch(DATA+d.datei).then(r=>{if(!r.ok)throw new Error('Datei '+r.status);return r.json()}),loadYT()]);
+    if(!btn.classList.contains('on'))return; // inzwischen anderer Tanz gewählt
+    R.dance=data;R.lc=new Map();S.buf=[];
+    refCv.width=640;refCv.height=Math.round(640*data.h/data.w);$('ytOv').width=refCv.width;$('ytOv').height=refCv.height;
+    $('refSeek').max=data.dauer;
+    if(R.p){R.p.cueVideoById(data.youtube);R.state=5;R.ok=true;refRate(+$('speed').value);status('Bereit.');ready()}
+    else R.p=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',videoId:data.youtube,width:'100%',height:'100%',
+      playerVars:Object.assign({controls:0,disablekb:1,fs:0,rel:0,iv_load_policy:3,playsinline:1,modestbranding:1,cc_load_policy:0},LOCAL?{}:{origin:location.origin}),
+      events:{
+        onReady:()=>{R.ok=!!R.dance;refRate(+$('speed').value);if(lmMe)status('Bereit.');ready()},
+        onStateChange:e=>{R.state=e.data;if(e.data===1){$('ytShield').classList.remove('off');const w=R.watchEl;if(w){delete w.dataset.yt;w.textContent=w===$('tip')?'Los!':'';R.watchEl=null}}if(e.data===0)refEnded()},
+        onError:e=>{R.ok=false;ready();status(e.data===101||e.data===150?'Dieses YouTube-Video darf nicht eingebettet werden. Bitte in YouTube „Einbetten zulassen“ einschalten.':'Das YouTube-Video kann nicht abgespielt werden (Fehler '+e.data+').')}
+      }});
+  }catch(e){console.warn(e);status('Der Tanz konnte nicht geladen werden. Bitte nochmal versuchen. ('+(e.message||e)+')')}
+}
+// Legt den YouTube-Player genau über die Fläche, wo sonst das Vorlage-Video zu sehen ist
+function placeYT(){
+  const box=$('ytBox'),back=$('ytBack'),inPlay=!$('play').hidden,inGame=!$('game').hidden;
+  $('game').classList.toggle('yt',isYT()&&inGame);$('play').classList.toggle('yt',isYT()&&inPlay);
+  const tgt=inPlay?$('playCv'):refCv,r=tgt.getBoundingClientRect();
+  // im Spiel liegt der Player unter der Spielfläche, deshalb die Fläche selbst unsichtbar machen (sie zeigt die Strichfigur für die Aufnahme)
+  refCv.style.visibility=isYT()&&inGame?'hidden':'';$('playCv').style.visibility=isYT()&&inPlay?'hidden':'';
+  if(!isYT()||!r.width||(!inPlay&&!inGame&&$('setup').hidden)){box.style.visibility='hidden';back.hidden=true;return}
+  Object.assign(box.style,{visibility:'visible',left:(r.left+scrollX)+'px',top:(r.top+scrollY)+'px',width:r.width+'px',height:r.height+'px',zIndex:inPlay?49:inGame?39:1,borderRadius:inPlay?'0':'14px'});
+  back.hidden=!(inPlay||inGame);back.style.zIndex=inPlay?48:38;
+}
+function fsEl(el){return isYT()?document.documentElement:el}
 
 async function fetchModel(){
   const r=await fetch(MODEL);if(!r.ok)throw new Error('Modell '+r.status);
@@ -304,20 +418,29 @@ function empty(cv,txt){const c=cv.getContext('2d');c.fillStyle='#08193a';c.fillR
 function loop(){
   requestAnimationFrame(loop);
   const now=performance.now();
-  if(!$('game').hidden){if(refV.duration)$('gProg').style.width=(refV.currentTime/refV.duration*100).toFixed(2)+'%';if(S.shown<S.points){S.shown=Math.min(S.points,S.shown+Math.max(1,Math.ceil((S.points-S.shown)*.12)));$('score').textContent=S.shown}}
-  const hasRef=!!refV.videoWidth,meSrc=S.mode&&meV.videoWidth;
+  const hasR=hasRef(),rt=hasR?refT():0;
+  if(!$('game').hidden){if(refDur())$('gProg').style.width=Math.min(100,rt/refDur()*100).toFixed(2)+'%';if(S.shown<S.points){S.shown=Math.min(S.points,S.shown+Math.max(1,Math.ceil((S.points-S.shown)*.12)));$('score').textContent=S.shown}}
+  const meSrc=S.mode&&meV.videoWidth;
   const camDisp=S.mode==='cam'; // Kamera wird gespiegelt angezeigt
   const flip=dirNow()===1;
   let rl=null,ml=null;
-  if(hasRef){fit(refCv,refV);rl=detect(lmRef,refV,cacheR,false);const c=refCv.getContext('2d');c.drawImage(refV,0,0,refCv.width,refCv.height);if(rl)bones(c,rl,refCv.width,refCv.height,false,'#f5a623',5);
+  placeYT();
+  if(hasR&&isYT()){
+    // Vorlage als Strichfigur (für die Aufnahme), darüber liegt der YouTube-Player mit den Linien als Kontrolle
+    rl=poseAt(rt);const c=refCv.getContext('2d'),W=refCv.width,H=refCv.height;c.fillStyle='#08193a';c.fillRect(0,0,W,H);if(rl)bones(c,rl,W,H,false,'#f5a623',7);
+    const ov=$('ytOv'),o=ov.getContext('2d');o.clearRect(0,0,ov.width,ov.height);if(rl)bones(o,rl,ov.width,ov.height,false,'rgba(245,166,35,.9)',4);
+    $('refTime').textContent=fmt(rt)+' / '+fmt(refDur());if(document.activeElement!==$('refSeek'))$('refSeek').value=rt;
+    if(S.running&&S.fc&&R.state===1&&Math.abs(ytTime()-rt)>.5)refSeek(rt); // YouTube läuft bei eigener Aufnahme nur mit
+    if(S.running&&S.fc&&rt>=refDur()-.05)finish();
+  }else if(hasR){fit(refCv,refV);rl=detect(lmRef,refV,cacheR,false);const c=refCv.getContext('2d');c.drawImage(refV,0,0,refCv.width,refCv.height);if(rl)bones(c,rl,refCv.width,refCv.height,false,'#f5a623',5);
     $('refTime').textContent=fmt(refV.currentTime)+' / '+fmt(refV.duration);if(document.activeElement!==$('refSeek'))$('refSeek').value=refV.currentTime}
   if(meSrc){fit(meCv,meV);ml=detect(lmMe,meV,cacheM,camDisp);const c=meCv.getContext('2d'),W=meCv.width,H=meCv.height;
     c.save();if(camDisp){c.translate(W,0);c.scale(-1,1)}c.drawImage(meV,0,0,W,H);c.restore();
-    if(ml&&rl&&$('ghost').checked){const a=anchor(ml,W,H,camDisp),gflip=flip!==camDisp,RW=H*refV.videoWidth/refV.videoHeight,r=anchor(rl,RW,H,gflip);bones(c,rl,RW,H,gflip,'rgba(255,255,255,.85)',6,[10,8],{cx:a.x,cy:a.y,ox:r.x,oy:r.y,k:a.len/r.len})}
+    if(ml&&rl&&$('ghost').checked){const a=anchor(ml,W,H,camDisp),gflip=flip!==camDisp,RW=H*refAsp(),r=anchor(rl,RW,H,gflip);bones(c,rl,RW,H,gflip,'rgba(255,255,255,.85)',6,[10,8],{cx:a.x,cy:a.y,ox:r.x,oy:r.y,k:a.len/r.len})}
     if(ml)bones(c,ml,W,H,camDisp,'#7fb6ff',6);
     if(S.mode==='file'){$('meTime').textContent=fmt(meV.currentTime)+' / '+fmt(meV.duration);if(document.activeElement!==$('meSeek'))$('meSeek').value=meV.currentTime}}
-  if(S.running){
-    const ra=refV.videoWidth/refV.videoHeight,ma=meV.videoWidth/meV.videoHeight;
+  if(S.running&&(!isYT()||S.fc||R.state===1)){ // bei YouTube erst zählen, wenn das Video wirklich läuft
+    const ra=refAsp(),ma=meV.videoWidth/meV.videoHeight;
     const fr=rl?feats(rl,ra,false):null,fm=ml?[feats(ml,ma,false),feats(ml,ma,true)]:null;
     if(fr)S.buf.push({t:now,f:fr});if(fm)S.mbuf.push({t:now,f:fm});
     while(S.buf.length&&now-S.buf[0].t>TOL)S.buf.shift();
@@ -327,15 +450,16 @@ function loop(){
       const best=[null,null],take=(k,r)=>{if(r&&(!best[k]||r.s>best[k].s))best[k]=r};
       for(const k of [0,1]){if(fm)for(const b of S.buf)take(k,compare(b.f,fm[k]));for(const m of S.mbuf)take(k,compare(fr,m.f[k]))}
       const sc=best.map(b=>b?b.s:0);
-      S.samples.push({t:refV.currentTime,s:sc,gs:best.map(b=>b?b.gs:{}),seen:!!ml,fr,fm,hr:hipY(rl,ra),hm:ml?hipY(ml,ma):null});
+      S.samples.push({t:rt,s:sc,gs:best.map(b=>b?b.gs:{}),seen:!!ml,fr,fm,hr:hipY(rl,ra),hm:ml?hipY(ml,ma):null});
       S.sum[0]+=sc[0];S.sum[1]+=sc[1];
       S.ema=S.ema*.9+sc[dirNow()]*.1;
     }
-    if(refV.currentTime>=S.nextJudge){judge();S.nextJudge=Math.floor(refV.currentTime)+1}
-    if(now-S.lastTip>1200){S.lastTip=now;tip(dirNow())}
+    if(rt>=S.nextJudge){judge();S.nextJudge=Math.floor(rt)+1}
+    if(now-S.lastTip>1200&&!$('tip').dataset.yt){S.lastTip=now;tip(dirNow())}
     if(S.rec)composite();
   }
-  if(!$('play').hidden&&refV.videoWidth){const pc=$('playCv');fit(pc,refV);if(pc.width!==1280){pc.width=1280;pc.height=Math.round(1280*refV.videoHeight/refV.videoWidth)}pc.getContext('2d').drawImage(refV,0,0,pc.width,pc.height)}
+  if(!$('play').hidden&&isYT()){const pc=$('playCv');if(pc.width!==1280||pc.height!==Math.round(1280/refAsp())){pc.width=1280;pc.height=Math.round(1280/refAsp());const c=pc.getContext('2d');c.fillStyle='#000';c.fillRect(0,0,pc.width,pc.height)}}
+  else if(!$('play').hidden&&refV.videoWidth){const pc=$('playCv');fit(pc,refV);if(pc.width!==1280){pc.width=1280;pc.height=Math.round(1280*refV.videoHeight/refV.videoWidth)}pc.getContext('2d').drawImage(refV,0,0,pc.width,pc.height)}
 }
 const J=[['Perfekt',.85,100,'#f5a623'],['Super',.7,70,'#6f9bd1'],['Gut',.55,40,'#3fae6a'],['OK',.35,15,'#aab2c0'],['Daneben',-1,0,'#e0614f']];
 const JB=Object.fromEntries(J.map(j=>[j[0],j]));
@@ -366,7 +490,7 @@ function judge(){
 }
 function dirNow(){const v=$('dir').value;return v==='mirror'?1:v==='same'?0:(S.sum[1]>S.sum[0]?1:0)}
 function tip(d){
-  const flip=d===1,t=refV.currentTime,rec=S.samples.filter(x=>x.t>t-1.5).map(x=>({s:x.s[d],gs:x.gs[d],seen:x.seen}));if(!rec.length)return;
+  const flip=d===1,t=refT(),rec=S.samples.filter(x=>x.t>t-1.5).map(x=>({s:x.s[d],gs:x.gs[d],seen:x.seen}));if(!rec.length)return;
   if(rec.filter(x=>!x.seen).length>rec.length/2){$('tip').textContent='Ich sehe dich nicht ganz. Geh ein Stück zurück.';return}
   const m=rec.reduce((a,x)=>a+x.s,0)/rec.length,acc={};
   for(const x of rec)for(const g in x.gs){acc[g]=acc[g]||[0,0];acc[g][0]+=x.gs[g];acc[g][1]++}
@@ -385,7 +509,11 @@ function startRec(){
   if(typeof MediaRecorder==='undefined')return;
   cmp=document.createElement('canvas');cmp.width=1280;cmp.height=720;composite();
   const st=cmp.captureStream(30);
-  try{initAudio();S.audio.dst.stream.getAudioTracks().forEach(t=>st.addTrack(t))}catch(e){console.warn('Ton nicht aufnehmbar',e)}
+  try{
+    // YouTube-Ton kann nicht direkt aufgenommen werden: bei der Kamera nimmt das Mikrofon die Musik mit auf
+    if(isYT())(S.mode==='cam'&&S.cam?S.cam.getAudioTracks():S.meAudio?S.meAudio.dst.stream.getAudioTracks():[]).forEach(t=>st.addTrack(t));
+    else{initAudio();S.audio.dst.stream.getAudioTracks().forEach(t=>st.addTrack(t))}
+  }catch(e){console.warn('Ton nicht aufnehmbar',e)}
   const types=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
   const type=types.find(t=>MediaRecorder.isTypeSupported(t))||'';S.ext=type.includes('mp4')?'mp4':'webm';
   S.chunks=[];try{S.rec=new MediaRecorder(st,type?{mimeType:type,videoBitsPerSecond:4e6}:{})}catch(e){S.rec=null;return}
@@ -393,18 +521,18 @@ function startRec(){
 }
 
 // ---------- Bedienung ----------
-function ready(){$('st1').classList.toggle('done',!!refV.videoWidth);$('st2').classList.toggle('done',!!(S.mode&&meV.videoWidth));$('camBtn').classList.toggle('on',S.mode==='cam');$('meBtn').classList.toggle('on',S.mode==='file');const ok=lmRef&&refV.videoWidth&&S.mode&&meV.videoWidth;$('startBtn').disabled=!ok||S.running;
-  if(!refV.videoWidth)$('hint').textContent='Wähle zuerst einen Tanz.';else if(!S.mode)$('hint').textContent='Jetzt wähle, wie du tanzt.';else if(!S.running)$('hint').textContent=S.mode==='file'?(S.phoneRate?'Startpunkt gefunden. Tippe auf „Los geht’s“.':'Spule beide Videos zum gleichen Startmoment, dann „Los geht’s“.'):'Stell dich so hin, dass du von Kopf bis Fuß im Bild bist.'}
+function ready(){$('st1').classList.toggle('done',hasRef());$('st2').classList.toggle('done',!!(S.mode&&meV.videoWidth));$('camBtn').classList.toggle('on',S.mode==='cam');$('meBtn').classList.toggle('on',S.mode==='file');const ok=lmRef&&hasRef()&&S.mode&&meV.videoWidth;$('startBtn').disabled=!ok||S.running;
+  if(!hasRef())$('hint').textContent='Wähle zuerst einen Tanz.';else if(!S.mode)$('hint').textContent='Jetzt wähle, wie du tanzt.';else if(!S.running)$('hint').textContent=S.mode==='file'?(S.phoneRate?'Startpunkt gefunden. Tippe auf „Los geht’s“.':'Spule beide Videos zum gleichen Startmoment, dann „Los geht’s“.'):'Stell dich so hin, dass du von Kopf bis Fuß im Bild bist.'}
 function loadFile(v,file){if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(file);v.load()}
-$('refFile').onchange=e=>{const f=e.target.files[0];if(!f)return;loadFile(refV,f);$('refName').textContent=f.name;S.buf=[]};
+$('refFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(R.dance){refPause();R.dance=null;R.ok=false}document.querySelectorAll('.dance').forEach(x=>x.classList.remove('on'));loadFile(refV,f);$('refName').textContent=f.name;S.buf=[]};
 refV.onloadedmetadata=()=>{$('refSeek').max=refV.duration||0;refV.currentTime=0;ready()};
 refV.onloadeddata=ready;
-$('refSeek').oninput=e=>{refV.currentTime=+e.target.value};
+$('refSeek').oninput=e=>{refSeek(+e.target.value)};
 $('meSeek').oninput=e=>{meV.currentTime=+e.target.value};
 $('meFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;stopCam();S.mode='file';S.meStart=0;S.phoneRate=0;meV.srcObject=null;loadFile(meV,f);$('meSeek').hidden=false;$('meTime').textContent=f.name;
   status('Suche die Pieptöne für den Startpunkt …');
   const b=await findBeeps(f);
-  if(b!==null){S.meStart=b+3;S.phoneRate=S.lastPhoneRate||1;$('speed').value=String(S.phoneRate);refV.currentTime=0;if(meV.readyState>=1)meV.currentTime=S.meStart;status('Startpunkt automatisch gefunden.');$('hint').textContent='Startpunkt gefunden. Tippe auf „Los geht’s“.'}
+  if(b!==null){S.meStart=b+3;S.phoneRate=S.lastPhoneRate||1;$('speed').value=String(S.phoneRate);refRate(S.phoneRate);refSeek(0);if(meV.readyState>=1)meV.currentTime=S.meStart;status('Startpunkt automatisch gefunden.');$('hint').textContent='Startpunkt gefunden. Tippe auf „Los geht’s“.'}
   else{status('Keine Pieptöne gefunden. Bitte beide Videos von Hand zum gleichen Startmoment spulen.');ready()}};
 meV.onloadedmetadata=()=>{if(S.mode==='file'){$('meSeek').max=meV.duration||0;meV.currentTime=S.meStart}ready()};
 meV.onloadeddata=ready;
@@ -413,13 +541,16 @@ function stopCam(){if(S.cam){S.cam.getTracks().forEach(t=>t.stop());S.cam=null}}
 $('camBtn').onclick=async()=>{
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('nocam');
-    const st=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false});
-    stopCam();S.cam=st;S.mode='cam';if(meV.src&&!meV.srcObject)URL.revokeObjectURL(meV.src);meV.removeAttribute('src');meV.srcObject=st;$('meSeek').hidden=true;$('meTime').textContent='Kamera';await meV.play();$('camNote').hidden=true;ready();
+    const vid={width:{ideal:1280},height:{ideal:720},facingMode:'user'};let st;
+    // Bei YouTube-Tänzen nimmt das Mikrofon die Musik für das Ergebnis-Video mit auf
+    try{st=await navigator.mediaDevices.getUserMedia({video:vid,audio:isYT()?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:false})}
+    catch(e){if(!isYT())throw e;st=await navigator.mediaDevices.getUserMedia({video:vid,audio:false})}
+    stopCam();S.cam=st;S.mode='cam';if(meV.src&&!meV.srcObject)URL.revokeObjectURL(meV.src);meV.removeAttribute('src');meV.muted=true;meV.srcObject=st;$('meSeek').hidden=true;$('meTime').textContent='Kamera';await meV.play();$('camNote').hidden=true;ready();
   }catch(e){console.warn(e);if(LOCAL){$('camNote').hidden=false;$('camNote').innerHTML='<p><b>Die Kamera konnte nicht gestartet werden.</b> Bitte erlaube den Kamerazugriff in deinem Browser (meist ein Symbol links in der Adresszeile) und versuch es nochmal.</p>'}else $('camNote').hidden=false}
 };
-$('speed').onchange=()=>{const r=+$('speed').value;refV.playbackRate=r;if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r};
+$('speed').onchange=()=>{const r=+$('speed').value;refRate(r);if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r};
 
-function enterGame(){const g=$('game');g.hidden=false;$('gRef').appendChild(refCv);$('gMe').appendChild(meCv);g.classList.remove('hot','fire');$('score').textContent='0';$('gProg').style.width='0';S.shown=0;try{const p=g.requestFullscreen?.();p&&p.catch(()=>{})}catch(e){}}
+function enterGame(){const g=$('game');g.hidden=false;$('gRef').appendChild(refCv);$('gMe').appendChild(meCv);g.classList.remove('hot','fire');$('score').textContent='0';$('gProg').style.width='0';S.shown=0;try{const p=fsEl(g).requestFullscreen?.();p&&p.catch(()=>{})}catch(e){}}
 function exitGame(){const f=document.querySelectorAll('#panels figure');f[0].insertBefore(refCv,$('refSeek'));f[1].insertBefore(meCv,$('meSeek'));$('game').hidden=true;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 function sparks(c,n){const fx=$('fx');for(let i=0;i<n;i++){const e=document.createElement('i'),a=Math.random()*6.283,r=90+Math.random()*160;e.style.cssText=`--c:${i%3?c:'#fff'};--x:${(Math.cos(a)*r).toFixed(0)}px;--y:${(Math.sin(a)*r).toFixed(0)}px`;fx.appendChild(e);setTimeout(()=>e.remove(),900)}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -446,22 +577,22 @@ async function findBeeps(file){
 }
 let playAbort=false;
 $('phoneBtn').onclick=()=>{
-  if(!refV.videoWidth){$('hint').textContent='Wähle zuerst ein Vorlage-Video.';return}
-  refV.pause();refV.currentTime=0;playAbort=false;
+  if(!hasRef()){$('hint').textContent='Wähle zuerst einen Tanz.';return}
+  refPause();refSeek(0);playAbort=false;
   $('play').hidden=false;$('playGo').hidden=false;$('playCount').textContent='';
   $('playMsg').textContent='Starte jetzt die Videoaufnahme an deinem Handy. Stell es so hin, dass du ganz im Bild bist und es die Musik hört. Dann tippe auf Start.';
 };
 $('playGo').onclick=async()=>{
   $('playGo').hidden=true;$('playMsg').textContent='';
-  try{await $('play').requestFullscreen?.()}catch(e){}
+  try{await fsEl($('play')).requestFullscreen?.()}catch(e){}
   const a=ac();await a.resume();
   for(const n of [3,2,1]){if(playAbort)return;$('playCount').textContent=n;beep();await sleep(1000)}
   $('playCount').textContent='';if(playAbort)return;
-  S.lastPhoneRate=+$('speed').value;refV.playbackRate=S.lastPhoneRate;S.phoneRun=true;
-  try{await refV.play()}catch(e){console.warn(e)}
+  S.lastPhoneRate=+$('speed').value;refRate(S.lastPhoneRate);S.phoneRun=true;
+  try{await refPlay();ytWatch(()=>S.phoneRun,$('playMsg'))}catch(e){console.warn(e)}
 };
 function endPhone(done){
-  S.phoneRun=false;playAbort=true;refV.pause();refV.currentTime=0;
+  S.phoneRun=false;playAbort=true;refPause();refSeek(0);$('playMsg').textContent='';
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   $('play').hidden=true;
   if(done){$('hint').textContent='Fertig! Stopp jetzt die Aufnahme am Handy und lade sie mit „Eigene Aufnahme laden“ hoch. Den Startpunkt finde ich über die Pieptöne selbst.'}
@@ -470,23 +601,37 @@ $('playStop').onclick=()=>endPhone(false);
 $('startBtn').onclick=async()=>{
   $('result').hidden=true;$('setup').hidden=false;$('startBtn').disabled=true;$('stopBtn').hidden=false;enterGame();
   S.samples=[];S.buf=[];S.mbuf=[];S.sum=[0,0];S.ema=0;S.points=0;S.combo=0;S.judged=[];S.jIdx=0;S.jPrev=0;S.lastJ='';$('judge').textContent='';$('combo').textContent='';S.blob=null;$('score').textContent='0';
-  const r=+$('speed').value;refV.playbackRate=r;if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r;
-  if(refV.ended||refV.currentTime>=refV.duration-.2)refV.currentTime=0;
-  if(S.mode==='file'&&(meV.ended||meV.currentTime>=meV.duration-.2)){meV.currentTime=S.meStart;refV.currentTime=0}
-  try{initAudio()}catch(e){console.warn('Ton',e)}
-  refV.muted=false;refV.volume=1;
-  try{await refV.play();refV.pause()}catch(e){}
-  if(S.mode==='cam'){refV.currentTime=0;const cd=$('count');cd.style.display='grid';for(const n of [3,2,1]){cd.textContent=n;await sleep(900)}cd.style.display='none'}
-  S.nextJudge=Math.floor(refV.currentTime)+1;S.running=true;S.stopped=false;startRec();
+  const r=+$('speed').value,yt=isYT();refRate(r);if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r;
+  if(!yt&&(refV.ended||refV.currentTime>=refV.duration-.2))refV.currentTime=0;
+  if(yt&&refT()>=refDur()-.3)refSeek(0);
+  if(S.mode==='file'&&(meV.ended||meV.currentTime>=meV.duration-.2)){meV.currentTime=S.meStart;refSeek(0)}
+  if(yt){try{initMeAudio()}catch(e){console.warn('Ton',e)}}
+  else{try{initAudio()}catch(e){console.warn('Ton',e)}
+    refV.muted=false;refV.volume=1;
+    try{await refV.play();refV.pause()}catch(e){}}
+  if(S.mode==='cam'){refSeek(0);const cd=$('count');cd.style.display='grid';for(const n of [3,2,1]){cd.textContent=n;await sleep(900)}cd.style.display='none'}
+  S.fc=null;if(yt&&S.mode==='file')S.fc={ra:refT(),ma:meV.currentTime,k:r/(S.phoneRate?1:r)};
+  S.nextJudge=Math.floor(refT())+1;S.running=true;S.stopped=false;startRec();
   $('tip').textContent='Los!';
-  try{await refV.play();if(S.mode==='file')await meV.play()}catch(e){console.warn(e);status('Video konnte nicht abgespielt werden.')}
+  try{await refPlay();if(yt&&!S.fc)ytWatch(()=>S.running,$('tip'));if(S.mode==='file')await meV.play()}catch(e){console.warn(e);status('Video konnte nicht abgespielt werden.')}
 };
+// Falls der Browser YouTube nicht von selbst starten lässt: Hinweis zeigen und das Video antippbar machen
+function ytWatch(still,el){
+  setTimeout(()=>{if(!isYT()||!still()||R.state===1)return;R.watchEl=el;el.dataset.yt=1;el.textContent='Tippe einmal auf das Video, damit es startet.';$('ytShield').classList.add('off')},2500);
+}
+// Bei eigener Aufnahme und YouTube-Vorlage: Ton der Aufnahme für das Ergebnis-Video nutzen
+function initMeAudio(){
+  if(S.mode!=='file')return;const a=ac();
+  if(!S.meAudio){const src=a.createMediaElementSource(meV),dst=a.createMediaStreamDestination();src.connect(dst);S.meAudio={dst}}
+  meV.muted=false;if(a.state!=='running')a.resume().catch(()=>{});
+}
 $('stopBtn').onclick=()=>finish();
-refV.onended=()=>{if(S.phoneRun)endPhone(true);else if(S.running)finish()};
+function refEnded(){if(S.phoneRun)endPhone(true);else if(S.running)finish()}
+refV.onended=refEnded;
 meV.onended=()=>S.running&&S.mode==='file'&&finish();
 
 function finish(){
-  if(!S.running)return;S.running=false;refV.pause();if(S.mode==='file')meV.pause();
+  if(!S.running)return;S.running=false;refPause();S.fc=null;delete $('tip').dataset.yt;if(S.mode==='file')meV.pause();
   $('stopBtn').hidden=true;exitGame();ready();
   const done=()=>showResult();
   if(S.rec&&S.rec.state!=='inactive'){S.rec.onstop=()=>{S.blob=new Blob(S.chunks,{type:S.rec.mimeType||'video/webm'});S.rec=null;done()};S.rec.stop()}else done();
@@ -523,7 +668,7 @@ function drawChart(keys,vals){
    `<polygon points="${X(0)},${Y(0)} ${line} ${X(vals.length-1)},${Y(0)}" fill="#ff4d3d" fill-opacity=".18"/><polyline points="${line}" fill="none" stroke="#ff4d3d" stroke-width="3" stroke-linejoin="round"/>`+
    `<text x="${p}" y="${H-6}" font-size="12" fill="currentColor" opacity=".6">${fmt(keys[0])}</text><text x="${W-8}" y="${H-6}" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">${fmt(keys[keys.length-1]+1)}</text>`;
 }
-$('again').onclick=()=>{$('result').hidden=true;$('setup').hidden=false;refV.currentTime=0;if(S.mode==='file')meV.currentTime=S.meStart;ready();if(!$('startBtn').disabled)$('startBtn').click();else $('st3').scrollIntoView()};
+$('again').onclick=()=>{$('result').hidden=true;$('setup').hidden=false;refSeek(0);if(S.mode==='file')meV.currentTime=S.meStart;ready();if(!$('startBtn').disabled)$('startBtn').click();else $('st3').scrollIntoView()};
 $('other').onclick=()=>{$('result').hidden=true;$('setup').hidden=false;window.scrollTo(0,0);ready()};
 
 async function save(blob,name,msgEl){
@@ -539,7 +684,7 @@ $('dlApp').onclick=async()=>{try{const r=await fetch(new URL('standalone.html',l
 
 empty(refCv,'Noch kein Vorlage-Video');empty(meCv,'Kamera oder Aufnahme fehlt');
 if(LOCAL)$('dlApp').hidden=true;
-requestAnimationFrame(loop);initPose();
+requestAnimationFrame(loop);initPose();loadList();
 window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{});
 }
 </script>
