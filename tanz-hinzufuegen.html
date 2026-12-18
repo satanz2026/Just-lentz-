@@ -29,6 +29,9 @@ canvas{display:block;width:100%;height:auto;background:#08193a;border-radius:14p
 ol{margin:0;padding-left:1.3em}
 li{margin:0 0 8px}
 a{color:var(--gold)}
+#ytBox{position:relative;width:100%;max-width:640px;aspect-ratio:16/9;margin:14px auto 0;background:#000;border-radius:0;overflow:hidden}
+#ytBox iframe,#ytp{position:absolute;inset:0;width:100%;height:100%;border:0}
+#shield{position:absolute;inset:0}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 </style>
 </head>
@@ -46,21 +49,22 @@ a{color:var(--gold)}
  </div>
 
  <div class="card">
-  <h2>2. Originalvideo</h2>
-  <p class="muted">Genau die Videodatei, die du auf YouTube hochgeladen hast (nicht gekürzt).</p>
-  <label class="btn" for="file" tabindex="0" id="fileBtn">Video wählen</label><input type="file" id="file" accept="video/*" hidden> <span id="fileName" class="muted"></span>
- </div>
-
- <div class="card">
-  <h2>3. Bewegungen berechnen</h2>
-  <p class="muted">Das Video wird dafür einmal Bild für Bild durchgegangen, das dauert ein paar Minuten. Lass diese Seite so lange offen und im Vordergrund.</p>
-  <button class="btn" id="go" disabled>Berechnen</button> <span id="state" class="muted">Bewegungserkennung wird vorbereitet …</span>
+  <h2>2. Bewegungen berechnen</h2>
+  <p class="muted">Das YouTube-Video läuft dafür einmal in halbem Tempo und ohne Ton durch, die Seite erkennt dabei die Bewegungen. Das klappt am Computer in <b>Chrome</b> oder <b>Edge</b>.</p>
+  <p class="muted">Der Browser fragt dann, was geteilt werden soll: Wähle <b>„Diesen Tab“</b> und klicke auf „Teilen“. Es wird nichts verschickt, die Seite schaut nur auf ihr eigenes Video. Bitte währenddessen nicht scrollen und den Tab nicht wechseln.</p>
+  <button class="btn" id="goYT" disabled>Vom YouTube-Video berechnen</button> <span id="state" class="muted">Bewegungserkennung wird vorbereitet …</span>
+  <div id="ytWrap" hidden><div id="ytBox"><div id="ytp"></div><div id="shield"></div></div></div>
   <div class="bar"><i id="prog"></i></div>
   <canvas id="cv" width="640" height="360"></canvas>
+  <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">Ich habe die Original-Videodatei</summary>
+   <p class="muted" style="margin-top:8px">Genau die Datei, die auf YouTube hochgeladen wurde (nicht gekürzt). Das ist noch etwas genauer.</p>
+   <label class="btn" for="file" tabindex="0" id="fileBtn">Datei wählen</label><input type="file" id="file" accept="video/*" hidden> <span id="fileName" class="muted"></span>
+   <p style="margin-top:10px"><button class="btn" id="go" disabled>Aus der Datei berechnen</button></p>
+  </details>
  </div>
 
  <div class="card" id="done" hidden>
-  <h2>4. Fertig</h2>
+  <h2>3. Fertig</h2>
   <p id="summary"></p>
   <button class="btn" id="save">Datei speichern</button> <span id="saveMsg" class="muted"></span>
   <p style="margin-top:14px"><b>So kommt der Tanz in die App:</b></p>
@@ -103,15 +107,17 @@ function check(){
   const id=ytId($('yt').value);
   $('ytMsg').textContent=!$('yt').value.trim()?'':id?'Video erkannt.':'Das sieht nicht wie ein YouTube-Link aus.';$('ytMsg').className=id?'ok':'err';
   $('go').disabled=!(lm&&id&&$('title').value.trim()&&v.videoWidth)||busy;
+  $('goYT').disabled=!(lm&&id&&$('title').value.trim())||busy;
 }
 $('yt').oninput=check;$('title').oninput=check;
 $('fileBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);$('fileName').textContent=f.name;$('done').hidden=true;
   if(!$('title').value.trim())$('title').value=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')};
-v.onloadeddata=()=>{cv.height=Math.round(640*v.videoHeight/v.videoWidth);draw(null);check()};
+v.onloadeddata=()=>{src=null;cv.height=Math.round(640*v.videoHeight/v.videoWidth);draw(null);check()};
 
+let src=null;
 function draw(pose){
-  const c=cv.getContext('2d');c.drawImage(v,0,0,cv.width,cv.height);if(!pose)return;
+  const c=cv.getContext('2d');c.drawImage(src||v,0,0,cv.width,cv.height);if(!pose)return;
   c.strokeStyle='#f5a623';c.lineWidth=5;c.lineCap='round';
   for(const [a,b] of BONES){if(pose[a].visibility<.4||pose[b].visibility<.4)continue;c.beginPath();c.moveTo(pose[a].x*cv.width,pose[a].y*cv.height);c.lineTo(pose[b].x*cv.width,pose[b].y*cv.height);c.stroke()}
 }
@@ -129,12 +135,16 @@ $('go').onclick=async()=>{
   const seek=t=>new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;res()}};v.onseeked=()=>{if('requestVideoFrameCallback' in v)v.requestVideoFrameCallback(fin);setTimeout(fin,80)};v.currentTime=t});
   const n0=Math.floor(v.duration*FPS)+1;
   for(let i=0;i<n0;i++){await seek(Math.min(i/FPS,v.duration-.01));onFrame(i/FPS)}
-  // auf festes Raster bringen
-  const dur=v.duration,n=Math.floor(dur*FPS)+1,f=[];let j=0,found=0;
+  finishUp(got,v.duration,v.videoWidth,v.videoHeight,.06);
+};
+// Aus den erkannten Momenten 10 pro Sekunde machen und die Datei bauen
+function finishUp(got,dur,w,h,tol){
+  got.sort((a,b)=>a.t-b.t);
+  const n=Math.floor(dur*FPS)+1,f=[];let j=0,found=0;
   for(let i=0;i<n;i++){const t=i/FPS;while(j+1<got.length&&Math.abs(got[j+1].t-t)<=Math.abs(got[j].t-t))j++;
-    const g=got[j];const hit=g&&Math.abs(g.t-t)<=.06&&g.p;f.push(hit?g.p:0);if(hit)found++}
+    const g=got[j];const hit=g&&Math.abs(g.t-t)<=tol&&g.p;f.push(hit?g.p:0);if(hit)found++}
   const title=$('title').value.trim(),id=ytId($('yt').value);
-  result={v:1,titel:title,youtube:id,fps:FPS,w:v.videoWidth,h:v.videoHeight,dauer:Math.round(dur*100)/100,versatz:0,punkte:LMI,erstellt:new Date().toISOString().slice(0,10),f};
+  result={v:1,titel:title,youtube:id,fps:FPS,w,h,dauer:Math.round(dur*100)/100,versatz:0,punkte:LMI,erstellt:new Date().toISOString().slice(0,10),f};
   const blob=new Blob([JSON.stringify(result)],{type:'application/json'});result.blob=blob;
   result.name=title.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'tanz';
   const share=found/n;
@@ -142,6 +152,77 @@ $('go').onclick=async()=>{
     `„${title}“: ${Math.round(dur)} Sekunden, Datei ${Math.max(1,Math.round(blob.size/1024))} KB. `,
     Object.assign(document.createElement('span'),{className:share>.8?'ok':'err',textContent:share>.8?'Die Person wurde fast durchgehend erkannt.':'Achtung: Die Person wurde nur in '+Math.round(share*100)+' von 100 Momenten erkannt. Am besten ein Video nehmen, auf dem sie von Kopf bis Fuß zu sehen ist.'}));
   $('done').hidden=false;busy=false;check();st('Fertig.','ok');$('prog').style.width='100%';$('done').scrollIntoView({behavior:'smooth'});
+}
+const pack=p=>p?LMI.flatMap(k=>[q(p[k].x),q(p[k].y),Math.round(Math.max(0,Math.min(1,p[k].visibility??1))*9)]):null;
+
+// ---------- Direkt vom YouTube-Video ----------
+// Der Browser darf das YouTube-Bild nicht direkt lesen. Deshalb teilt die Seite ihren eigenen Tab mit sich selbst
+// (Bildschirmfreigabe) und wertet den Ausschnitt mit dem Player aus. Die Zeit kommt vom Player.
+let ytApi=null,player=null,pState=-1,pRaw=null,pBase=0,pAt=0;
+const RATE=.5;
+function loadYT(){
+  if(ytApi)return ytApi;
+  return ytApi=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{prev&&prev();res()};
+    const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytApi=null;rej(new Error('YouTube nicht erreichbar'))};document.head.appendChild(s)});
+}
+function pTime(){const t=player.getCurrentTime()||0,now=performance.now();if(pState!==1){pRaw=t;pBase=t;pAt=now;return t}if(t!==pRaw){pRaw=t;pBase=t;pAt=now}return pBase+(now-pAt)/1000*RATE}
+function makePlayer(id){
+  return new Promise((res,rej)=>{
+    if(player){player.cueVideoById(id);return setTimeout(res,300)}
+    player=new YT.Player('ytp',{host:'https://www.youtube-nocookie.com',videoId:id,width:'100%',height:'100%',
+      playerVars:Object.assign({controls:0,disablekb:1,fs:0,rel:0,iv_load_policy:3,playsinline:1,modestbranding:1,cc_load_policy:0},LOCAL?{}:{origin:location.origin}),
+      events:{onReady:()=>res(),onStateChange:e=>pState=e.data,onError:e=>rej(new Error(e.data===101||e.data===150?'embed':'yt'+e.data))}});
+  });
+}
+$('goYT').onclick=async()=>{
+  const id=ytId($('yt').value);if(!id)return;
+  busy=true;check();$('done').hidden=true;
+  let stream=null;
+  const fail=msg=>{busy=false;check();st(msg,'err');if(stream)stream.getTracks().forEach(t=>t.stop());try{player&&player.pauseVideo()}catch(e){}};
+  // muss direkt im Klick passieren
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)return fail('Dieser Browser kann das nicht. Bitte am Computer Chrome oder Edge nehmen.');
+    stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:30},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude'});
+  }catch(e){return fail('Ohne „Diesen Tab teilen“ geht es nicht. Bitte nochmal auf den Knopf klicken und „Diesen Tab“ wählen.')}
+  const track=stream.getVideoTracks()[0];
+  $('ytWrap').hidden=false;
+  st('YouTube-Video wird geladen …');
+  try{await loadYT();await makePlayer(id)}catch(e){return fail(e.message==='embed'?'Bei diesem Video ist „Einbetten“ auf YouTube ausgeschaltet. Bitte in YouTube Studio einschalten.':'Das YouTube-Video lässt sich nicht laden. Stimmt der Link?')}
+  $('ytBox').scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,600));
+  let cropped=false;
+  const cap=document.createElement('video');cap.muted=true;cap.playsInline=true;cap.srcObject=stream;
+  try{await cap.play()}catch(e){}
+  for(let i=0;i<40&&!cap.videoWidth;i++)await new Promise(r=>setTimeout(r,50));
+  if(!cap.videoWidth)return fail('Die Freigabe liefert kein Bild. Bitte nochmal versuchen.');
+  if(!cropped&&Math.abs(cap.videoWidth/cap.videoHeight-innerWidth/innerHeight)>.06)return fail('Es wurde wohl nicht dieser Tab geteilt. Bitte nochmal klicken und „Diesen Tab“ wählen.');
+  const work=document.createElement('canvas');work.width=640;work.height=360;const wc=work.getContext('2d',{willReadFrequently:false});
+  src=work;cv.width=640;cv.height=360;
+  const grab=()=>{
+    if(cropped){wc.drawImage(cap,0,0,work.width,work.height);return}
+    const r=$('ytBox').getBoundingClientRect(),kx=cap.videoWidth/innerWidth,ky=cap.videoHeight/innerHeight;
+    wc.drawImage(cap,r.left*kx,r.top*ky,r.width*kx,r.height*ky,0,0,work.width,work.height);
+  };
+  player.mute();player.setPlaybackRate(RATE);player.seekTo(0,true);player.playVideo();
+  const got=[];let dur=0,stopped=false,lastT=-1;
+  track.onended=()=>{stopped=true};
+  await new Promise(done=>{
+    const step=()=>{
+      if(stopped)return done();
+      if(pState===0)return done();
+      dur=player.getDuration()||dur;
+      if(pState===1){
+        const t=pTime();
+        if(t-lastT>.02){lastT=t;grab();let r=null;try{const ts=Math.max(performance.now(),lastTs+1);lastTs=ts;r=lm.detectForVideo(work,ts)}catch(e){console.warn(e)}
+          const p=r&&r.landmarks&&r.landmarks[0];got.push({t,p:pack(p)});draw(p||null);
+          if(dur){$('prog').style.width=(t/dur*100).toFixed(1)+'%';st('Berechne … '+Math.round(t/dur*100)+' % (bitte nicht scrollen)')}}
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  stream.getTracks().forEach(t=>t.stop());
+  if(stopped&&pState!==0)return fail('Die Freigabe wurde beendet, bevor das Video fertig war. Bitte nochmal starten.');
+  finishUp(got,dur||lastT,16,9,.08);
 };
 $('save').onclick=async()=>{
   if(!result)return;const name=result.name+'.json',file=new File([result.blob],name,{type:'application/json'});
