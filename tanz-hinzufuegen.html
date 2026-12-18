@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Just Lentz: Tanz hinzufügen</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b2147;--bg2:#12336b;--bg3:#1c4a8f;--ink:#fff;--soft:#b9c8e2;--gold:#f5a623;--sky:#6f9bd1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;border-top:6px solid var(--sky);background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:18px}
+h1{font:800 clamp(32px,6vw,46px)/1.05 "Barlow Condensed",sans-serif;margin:10px 0 6px}
+h1 b{color:var(--sky)}
+h2{font:800 22px/1.2 "Barlow Condensed",sans-serif;margin:0 0 6px}
+p{margin:0 0 12px}
+.muted{color:var(--soft)}
+.card{background:var(--bg2);border-radius:20px;padding:18px;margin-top:14px}
+label.f{display:block;font-weight:700;margin:0 0 6px}
+input[type=text],input[type=url]{width:100%;font:16px Roboto,sans-serif;min-height:48px;border-radius:12px;border:0;padding:0 14px;background:var(--ink);color:#0b2147}
+.btn{font:700 16px Roboto,sans-serif;background:var(--gold);color:#0b2147;border:0;border-radius:999px;padding:0 22px;min-height:48px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.btn:disabled{opacity:.35;cursor:default}
+.ok{color:#7ddc9b;font-weight:700}
+.err{color:#ff9b8c;font-weight:700}
+canvas{display:block;width:100%;height:auto;background:#08193a;border-radius:14px;margin-top:12px}
+.bar{height:12px;background:var(--bg3);border-radius:6px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--gold)}
+ol{margin:0;padding-left:1.3em}
+li{margin:0 0 8px}
+a{color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>Neuen Tanz <b>hinzufügen</b></h1>
+ <p class="muted">Für Tanzlehrer. Hier wird einmal pro Tanz die Bewegung der Vorlage berechnet. Das Video selbst bleibt auf YouTube, gespeichert wird nur eine kleine Datei mit den Körperpunkten.</p>
+
+ <div class="card">
+  <h2>1. YouTube-Link</h2>
+  <p class="muted">Das Video auf YouTube als „Nicht gelistet“ hochladen und „Einbetten zulassen“ eingeschaltet lassen. Dann den Link hier einfügen.</p>
+  <input type="url" id="yt" placeholder="https://youtu.be/…" autocomplete="off"><p id="ytMsg" style="margin-top:6px"></p>
+  <label class="f" for="title">Name des Tanzes</label>
+  <input type="text" id="title" placeholder="z. B. Discofox Grundschritt" autocomplete="off">
+ </div>
+
+ <div class="card">
+  <h2>2. Originalvideo</h2>
+  <p class="muted">Genau die Videodatei, die du auf YouTube hochgeladen hast (nicht gekürzt).</p>
+  <label class="btn" for="file" tabindex="0" id="fileBtn">Video wählen</label><input type="file" id="file" accept="video/*" hidden> <span id="fileName" class="muted"></span>
+ </div>
+
+ <div class="card">
+  <h2>3. Bewegungen berechnen</h2>
+  <p class="muted">Das Video wird dafür einmal Bild für Bild durchgegangen, das dauert ein paar Minuten. Lass diese Seite so lange offen und im Vordergrund.</p>
+  <button class="btn" id="go" disabled>Berechnen</button> <span id="state" class="muted">Bewegungserkennung wird vorbereitet …</span>
+  <div class="bar"><i id="prog"></i></div>
+  <canvas id="cv" width="640" height="360"></canvas>
+ </div>
+
+ <div class="card" id="done" hidden>
+  <h2>4. Fertig</h2>
+  <p id="summary"></p>
+  <button class="btn" id="save">Datei speichern</button> <span id="saveMsg" class="muted"></span>
+  <p style="margin-top:14px"><b>So kommt der Tanz in die App:</b></p>
+  <ol>
+   <li>Schick die gespeicherte Datei an Claude im Projekt „Tanzgame“, oder</li>
+   <li>lade sie selbst auf GitHub in den Ordner <a href="https://github.com/satanz2026/tanzspiegel/upload/main/taenze" target="_blank" rel="noopener">taenze</a> hoch und trage sie in <code>taenze/liste.json</code> ein.</li>
+  </ol>
+ </div>
+</div>
+
+<video id="v" muted playsinline preload="auto" style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LOCAL=location.protocol==='file:';
+const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0';
+const BASE=LOCAL?CDN:new URL('mp',location.href).href;
+const MODEL=LOCAL?'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task':new URL('mp/pose_lite.b64.txt',location.href).href;
+const FPS=10,LMI=[0,11,12,13,14,15,16,23,24,25,26,27,28];
+const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+const v=$('v'),cv=$('cv');
+let lm=null,lastTs=0,result=null,busy=false;
+const st=(t,cls)=>{$('state').textContent=t;$('state').className=cls||'muted'};
+
+async function initPose(){
+  try{
+    const {FilesetResolver,PoseLandmarker}=await import(BASE+'/vision_bundle.mjs');
+    const r=await fetch(MODEL);if(!r.ok)throw new Error('Modell '+r.status);
+    let model=new Uint8Array(await r.arrayBuffer());
+    if(MODEL.endsWith('.txt')){const b=atob(new TextDecoder().decode(model));model=new Uint8Array(b.length);for(let i=0;i<b.length;i++)model[i]=b.charCodeAt(i)}
+    const files=await FilesetResolver.forVisionTasks(BASE+'/wasm');
+    const mk=d=>PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetBuffer:model.slice(),delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minTrackingConfidence:.5});
+    try{lm=await mk('GPU')}catch(e){console.warn('GPU nicht verfügbar',e);lm=await mk('CPU')}
+    st('Bereit.');check();
+  }catch(e){console.error(e);st('Die Bewegungserkennung konnte nicht geladen werden. Bitte Seite neu laden.','err')}
+}
+function ytId(s){s=(s||'').trim();const m=s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/);return m?m[1]:/^[\w-]{11}$/.test(s)?s:null}
+function check(){
+  const id=ytId($('yt').value);
+  $('ytMsg').textContent=!$('yt').value.trim()?'':id?'Video erkannt.':'Das sieht nicht wie ein YouTube-Link aus.';$('ytMsg').className=id?'ok':'err';
+  $('go').disabled=!(lm&&id&&$('title').value.trim()&&v.videoWidth)||busy;
+}
+$('yt').oninput=check;$('title').oninput=check;
+$('fileBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);$('fileName').textContent=f.name;$('done').hidden=true;
+  if(!$('title').value.trim())$('title').value=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')};
+v.onloadeddata=()=>{cv.height=Math.round(640*v.videoHeight/v.videoWidth);draw(null);check()};
+
+function draw(pose){
+  const c=cv.getContext('2d');c.drawImage(v,0,0,cv.width,cv.height);if(!pose)return;
+  c.strokeStyle='#f5a623';c.lineWidth=5;c.lineCap='round';
+  for(const [a,b] of BONES){if(pose[a].visibility<.4||pose[b].visibility<.4)continue;c.beginPath();c.moveTo(pose[a].x*cv.width,pose[a].y*cv.height);c.lineTo(pose[b].x*cv.width,pose[b].y*cv.height);c.stroke()}
+}
+const q=n=>Math.round(Math.max(-2,Math.min(3,n))*1000);
+// Spielt das Video einmal ab und erkennt in jedem Bild die Körperpunkte; danach wird auf 10 Bilder pro Sekunde gebracht
+$('go').onclick=async()=>{
+  busy=true;check();$('done').hidden=true;
+  const got=[];
+  const onFrame=(t)=>{
+    let r=null;try{const ts=Math.max(performance.now(),lastTs+1);lastTs=ts;r=lm.detectForVideo(v,ts)}catch(e){console.warn(e)}
+    const p=r&&r.landmarks&&r.landmarks[0];got.push({t,p:p?LMI.flatMap(k=>[q(p[k].x),q(p[k].y),Math.round(Math.max(0,Math.min(1,p[k].visibility??1))*9)]):null});
+    draw(p||null);$('prog').style.width=(t/v.duration*100).toFixed(1)+'%';st('Berechne … '+Math.round(t/v.duration*100)+' %');
+  };
+  // Bild für Bild spulen (10 pro Sekunde), so fehlt kein Moment, auch wenn der Rechner langsam ist
+  const seek=t=>new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;res()}};v.onseeked=()=>{if('requestVideoFrameCallback' in v)v.requestVideoFrameCallback(fin);setTimeout(fin,80)};v.currentTime=t});
+  const n0=Math.floor(v.duration*FPS)+1;
+  for(let i=0;i<n0;i++){await seek(Math.min(i/FPS,v.duration-.01));onFrame(i/FPS)}
+  // auf festes Raster bringen
+  const dur=v.duration,n=Math.floor(dur*FPS)+1,f=[];let j=0,found=0;
+  for(let i=0;i<n;i++){const t=i/FPS;while(j+1<got.length&&Math.abs(got[j+1].t-t)<=Math.abs(got[j].t-t))j++;
+    const g=got[j];const hit=g&&Math.abs(g.t-t)<=.06&&g.p;f.push(hit?g.p:0);if(hit)found++}
+  const title=$('title').value.trim(),id=ytId($('yt').value);
+  result={v:1,titel:title,youtube:id,fps:FPS,w:v.videoWidth,h:v.videoHeight,dauer:Math.round(dur*100)/100,versatz:0,punkte:LMI,erstellt:new Date().toISOString().slice(0,10),f};
+  const blob=new Blob([JSON.stringify(result)],{type:'application/json'});result.blob=blob;
+  result.name=title.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'tanz';
+  const share=found/n;
+  $('summary').innerHTML='';$('summary').append(
+    `„${title}“: ${Math.round(dur)} Sekunden, Datei ${Math.max(1,Math.round(blob.size/1024))} KB. `,
+    Object.assign(document.createElement('span'),{className:share>.8?'ok':'err',textContent:share>.8?'Die Person wurde fast durchgehend erkannt.':'Achtung: Die Person wurde nur in '+Math.round(share*100)+' von 100 Momenten erkannt. Am besten ein Video nehmen, auf dem sie von Kopf bis Fuß zu sehen ist.'}));
+  $('done').hidden=false;busy=false;check();st('Fertig.','ok');$('prog').style.width='100%';$('done').scrollIntoView({behavior:'smooth'});
+};
+$('save').onclick=async()=>{
+  if(!result)return;const name=result.name+'.json',file=new File([result.blob],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad/i.test(navigator.userAgent)){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(result.blob);a.download=name;document.body.appendChild(a);a.click();a.remove();$('saveMsg').textContent='Gespeichert im Download-Ordner als '+name;
+};
+initPose();
+}
+</script>
+</body>
