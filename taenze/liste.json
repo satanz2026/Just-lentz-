@@ -1,16 +1,19 @@
 [
  {
-  "titel": "Kindertanz - Zazoo Spinnin round",
+  "kategorie": "Kindertanz",
+  "titel": "Zazoo Spinnin round",
   "youtube": "nOB9qdMzGKI",
   "datei": "kindertanz-zazoo-spinnin-round.json"
  },
  {
-  "titel": "Hip Hop - RUN DMC It's Tricky",
+  "kategorie": "Hip Hop",
+  "titel": "RUN DMC It's Tricky",
   "youtube": "WUyASuMdI1A",
   "datei": "hip-hop-run-dmc-its-tricky.json"
  },
  {
-  "titel": "Linedance - You look like you love me",
+  "kategorie": "Linedance",
+  "titel": "You look like you love me",
   "youtube": "-INRSAJNJ6M",
   "datei": "linedance-you-look-like-you-love-me.json"
  }
