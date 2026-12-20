@@ -129,6 +129,13 @@ footer{padding:30px 0 40px;color:var(--soft);font-size:14px}
 .again{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:24px 0 10px}
 .hid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 /* Tanzliste und YouTube-Vorlage */
+.kats{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.kat{font:700 15px Roboto,sans-serif;background:var(--bg3);color:var(--ink);border:0;border-radius:999px;padding:0 16px;min-height:40px;cursor:pointer}
+.kat.on{background:var(--sun);color:#0b2147}
+.kat small{opacity:.7;margin-left:5px;font-weight:500}
+.kath{font:800 20px/1.2 "Barlow Condensed",sans-serif;margin:14px 0 8px;color:var(--soft);letter-spacing:.02em}
+.kath:first-child{margin-top:0}
+.timing{margin:14px 0 0}
 .dances{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:6px}
 .dance{background:var(--bg3);color:var(--ink);border:0;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;text-align:left;font:inherit;display:block}
 .dance img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#08193a}
@@ -157,7 +164,8 @@ footer{padding:30px 0 40px;color:var(--soft);font-size:14px}
   <li class="step" id="st1"><div class="num">1</div><div>
    <h2>Tanz wählen</h2>
    <p>Such dir einen Tanz aus der Liste aus.</p>
-   <div id="danceList" class="dances"><p class="muted">Tänze werden geladen …</p></div>
+   <div id="kats" class="kats" role="group" aria-label="Kategorie" hidden></div>
+   <div id="danceList"><p class="muted">Tänze werden geladen …</p></div>
    <p class="own">Oder ein eigenes Video vom Gerät (die ganze Person von Kopf bis Fuß im Bild): <label for="refFile" tabindex="0" id="refBtn">Video wählen</label><input type="file" id="refFile" accept="video/*" hidden><span id="refName" class="picked"></span></p>
   </div></li>
   <li class="step" id="st2"><div class="num">2</div><div>
@@ -244,7 +252,6 @@ const LOCAL=location.protocol==='file:';
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0';
 const BASE=LOCAL?CDN:new URL('mp',location.href).href;
 const MODEL=LOCAL?'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task':new URL('mp/pose_lite.b64.txt',location.href).href;
-const TOL=450; // ms Spielraum für Verzögerung
 const SW={11:12,12:11,13:14,14:13,15:16,16:15,23:24,24:23,25:26,26:25,27:28,28:27};
 const GROUPS={la:[[11,13],[13,15]],ra:[[12,14],[14,16]],ll:[[23,25],[25,27]],rl:[[24,26],[26,28]],tb:[[11,12],[23,24],['S','H']]};
 const NAME={la:'Linker Arm',ra:'Rechter Arm',ll:'Linkes Bein',rl:'Rechtes Bein',tb:'Oberkörper'};
@@ -307,21 +314,37 @@ function poseAt(t){
   if(!a||!b)return k<.5?a:b;
   return a.map((p,j)=>{const q=b[j];return {x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k,visibility:Math.min(p.visibility,q.visibility)}});
 }
+// Kategorien der Tanzliste (Reihenfolge der Anzeige). Ein Tanz ohne bekannte Kategorie landet unter „Weitere Tänze“.
+const KATS=['Kindertanz','Hip Hop','Linedance','Paartanz'];
+let danceList=[],katOn='';
 async function loadList(){
   const box=$('danceList');
   try{
     const r=await fetch(DATA+'liste.json',{cache:'no-cache'});if(!r.ok)throw new Error(r.status);
-    const list=await r.json();
-    if(!list.length){box.innerHTML='<p class="muted">Noch keine Tänze hinterlegt. Wähle unten ein eigenes Video.</p>';return}
-    box.innerHTML='';
-    for(const d of list){const b=document.createElement('button');b.className='dance';b.type='button';
-      const img=document.createElement('img');img.alt='';img.loading='lazy';img.src='https://i.ytimg.com/vi/'+encodeURIComponent(d.youtube)+'/mqdefault.jpg';
-      const t=document.createElement('b');t.textContent=d.titel;b.append(img,t);b.onclick=()=>pickDance(d,b);box.appendChild(b)}
+    danceList=await r.json();
+    if(!danceList.length){box.innerHTML='<p class="muted">Noch keine Tänze hinterlegt. Wähle unten ein eigenes Video.</p>';return}
+    showList();
   }catch(e){console.warn(e);box.innerHTML='<p class="muted">Die Tanzliste konnte nicht geladen werden. Prüfe die Internetverbindung oder wähle unten ein eigenes Video.</p>'}
+}
+function katOf(d){return KATS.includes(d.kategorie)?d.kategorie:'Weitere Tänze'}
+function showList(){
+  const box=$('danceList'),kb=$('kats'),all=[...KATS,'Weitere Tänze'],n=k=>danceList.filter(d=>katOf(d)===k).length;
+  kb.hidden=false;kb.innerHTML='';
+  for(const k of ['',...all]){if(k&&!n(k)&&!KATS.includes(k))continue;const b=document.createElement('button');b.type='button';b.className='kat'+(k===katOn?' on':'');b.setAttribute('aria-pressed',k===katOn);
+    b.append(k||'Alle');const c=document.createElement('small');c.textContent=k?n(k):danceList.length;b.append(c);b.onclick=()=>{katOn=k;showList()};kb.appendChild(b)}
+  box.innerHTML='';
+  for(const k of all){if(katOn&&k!==katOn)continue;const ds=danceList.filter(d=>katOf(d)===k);
+    if(!ds.length){if(katOn===k)box.insertAdjacentHTML('beforeend','<p class="muted">In dieser Kategorie gibt es noch keine Tänze.</p>');continue}
+    if(!katOn){const h=document.createElement('h3');h.className='kath';h.textContent=k;box.appendChild(h)}
+    const grid=document.createElement('div');grid.className='dances';
+    for(const d of ds){const b=document.createElement('button');b.className='dance';b.type='button';b.dataset.id=d.datei;if(R.file===d.datei)b.classList.add('on');
+      const img=document.createElement('img');img.alt='';img.loading='lazy';img.src='https://i.ytimg.com/vi/'+encodeURIComponent(d.youtube)+'/mqdefault.jpg';
+      const t=document.createElement('b');t.textContent=d.titel;b.append(img,t);b.onclick=()=>pickDance(d,b);grid.appendChild(b)}
+    box.appendChild(grid)}
 }
 async function pickDance(d,btn){
   if(S.running)return;
-  document.querySelectorAll('.dance').forEach(x=>x.classList.toggle('on',x===btn));
+  document.querySelectorAll('.dance').forEach(x=>x.classList.toggle('on',x===btn));R.file=d.datei;
   if(refV.getAttribute('src')){URL.revokeObjectURL(refV.src);refV.removeAttribute('src');refV.load()}
   $('refName').textContent='';$('refFile').value='';
   R.ok=false;R.dance=null;R.lc=new Map();ready();
@@ -329,7 +352,7 @@ async function pickDance(d,btn){
   try{
     const [data]=await Promise.all([fetch(DATA+d.datei).then(r=>{if(!r.ok)throw new Error('Datei '+r.status);return r.json()}),loadYT()]);
     if(!btn.classList.contains('on'))return; // inzwischen anderer Tanz gewählt
-    R.dance=data;R.lc=new Map();S.buf=[];
+    R.dance=data;R.lc=new Map();
     refCv.width=640;refCv.height=Math.round(640*data.h/data.w);$('ytOv').width=refCv.width;$('ytOv').height=refCv.height;
     $('refSeek').max=data.dauer;
     if(R.p){R.p.cueVideoById(data.youtube);R.state=5;R.ok=true;refRate(+$('speed').value);status('Bereit.');ready()}
@@ -373,6 +396,22 @@ async function initPose(){
   }catch(e){console.error(e);status('Die Bewegungserkennung konnte nicht geladen werden. Bitte Seite neu laden. ('+(e.message||e)+')')}
 }
 
+// ==== BEWERTUNG START ====
+// Bewertung als eigener Baustein (ohne Bildschirm), damit sie sich mit echten Tanzdaten testen lässt.
+// Ablauf: Tänzer und Vorlage werden in Zeitfächer von 0,1 s gesammelt und darin gemittelt (das glättet das Zittern der Erkennung).
+// Pro Sekunde wird EIN Zeitversatz gesucht, bei dem die ganze Sekunde am besten passt (statt für jedes Bild einzeln das beste Bild zu nehmen).
+// Gezählt wird, wie gut die Haltung passt, ob die Körperteile sich gleich bewegen (Richtung und Stärke) und ob gehüpft wird, wo die Vorlage ruhig ist.
+const SC=(()=>{
+const BIN=.1;
+const SW={11:12,12:11,13:14,14:13,15:16,16:15,23:24,24:23,25:26,26:25,27:28,28:27};
+const GROUPS={la:[[11,13],[13,15]],ra:[[12,14],[14,16]],ll:[[23,25],[25,27]],rl:[[24,26],[26,28]],tb:[[11,12],[23,24],['S','H']]};
+const GW={la:2,ra:2,ll:1,rl:1,tb:.5};
+const GK=Object.keys(GROUPS);
+const LAG_MIN=-.3,LAG_MAX=.8;          // Sekunden: so viel zu früh / zu spät wird noch gesucht
+const LAG_OK_MIN=-.2,LAG_OK_MAX=.5;    // in diesem Bereich kostet der Versatz nichts
+const ang=(v,u)=>Math.acos(Math.max(-1,Math.min(1,v[0]*u[0]+v[1]*u[1])))*180/Math.PI;
+// Abweichung eines Körperteils: bis 15° volle Punkte, ab 50° keine
+const segScore=d=>Math.max(0,Math.min(1,1-(d-15)/35));
 function pt(lm,i,asp,flip){
   if(i==='S'||i==='H'){const a=i==='S'?[11,12]:[23,24],p=pt(lm,a[0],asp,flip),q=pt(lm,a[1],asp,flip);return p&&q?{x:(p.x+q.x)/2,y:(p.y+q.y)/2}:null}
   const l=lm[flip?SW[i]:i];if(!l||(l.visibility??1)<.5)return null;
@@ -380,20 +419,107 @@ function pt(lm,i,asp,flip){
 }
 function feats(lm,asp,flip){
   const f={};
-  for(const g in GROUPS)f[g]=GROUPS[g].map(([a,b])=>{const p=pt(lm,a,asp,flip),q=pt(lm,b,asp,flip);if(!p||!q)return null;const dx=q.x-p.x,dy=q.y-p.y,n=Math.hypot(dx,dy);return n>1e-4?[dx/n,dy/n]:null});
+  for(const g of GK)f[g]=GROUPS[g].map(([a,b])=>{const p=pt(lm,a,asp,flip),q=pt(lm,b,asp,flip);if(!p||!q)return null;const dx=q.x-p.x,dy=q.y-p.y,n=Math.hypot(dx,dy);return n>1e-4?[dx/n,dy/n]:null});
   return f;
 }
-const GW={la:2,ra:2,ll:1,rl:1,tb:.5};
-const ang=(v,u)=>Math.acos(Math.max(-1,Math.min(1,v[0]*u[0]+v[1]*u[1])))*180/Math.PI;
-function hipY(lm,asp){const a=anchor(lm,asp,1,false);return a.y/a.len}
-function compare(fr,fm){
-  // strenger: ab 8° Abweichung gibt es Abzug, ab 45° nichts mehr; fehlt beim Tänzer ein Körperteil, das die Vorlage zeigt, zählt es als 0
-  const gs={};let sum=0,w=0;
-  for(const g in GROUPS){let s=0,c=0;
-    fr[g].forEach((v,i)=>{if(!v)return;const u=fm[g][i];c++;if(u){const d=ang(v,u);s+=Math.max(0,Math.min(1,1-(d-8)/32))}});
-    if(c){gs[g]=s/c;sum+=gs[g]*GW[g];w+=GW[g]}}
-  return w>=2?{s:sum/w,gs}:null;
+// Höhe der Hüfte im Verhältnis zur Rumpflänge (für die Hüpf-Erkennung)
+function hipY(lm,asp){
+  const g=i=>lm[i]&&(lm[i].visibility??1)>=.5?lm[i]:null,a=g(11),b=g(12),c=g(23),d=g(24);if(!a||!b||!c||!d)return null;
+  const sx=(a.x+b.x)/2*asp,sy=(a.y+b.y)/2,hx=(c.x+d.x)/2*asp,hy=(c.y+d.y)/2,len=Math.hypot(sx-hx,sy-hy);return len>1e-3?hy/len:null;
 }
+// Ein Zeitfach sammelt mehrere Bilder; ausgelesen wird der Mittelwert (Richtungen addiert und wieder auf Länge 1 gebracht)
+function newBin(nd){return {n:0,seen:0,hip:0,hn:0,acc:Array.from({length:nd},()=>Object.fromEntries(GK.map(g=>[g,GROUPS[g].map(()=>[0,0,0])]))),out:null}}
+function addBin(map,t,fs,hip,nd){
+  const k=Math.round(t/BIN);let b=map.get(k);if(!b){b=newBin(nd);map.set(k,b)}
+  b.n++;b.out=null;if(!fs)return;b.seen++;if(hip!=null){b.hip+=hip;b.hn++}
+  fs.forEach((f,d)=>{for(const g of GK)f[g].forEach((v,i)=>{if(v){const a=b.acc[d][g][i];a[0]+=v[0];a[1]+=v[1];a[2]++}})});
+}
+function readBin(b){
+  if(!b)return null;if(b.out)return b.out;
+  const f=b.acc.map(A=>{const o={};for(const g of GK)o[g]=A[g].map(a=>{if(!a[2]||a[2]*2<b.seen)return null;const n=Math.hypot(a[0],a[1]);return n>1e-4?[a[0]/n,a[1]/n]:null});return o});
+  return b.out={seen:b.seen*2>=b.n,f,hip:b.hn?b.hip/b.hn:null};
+}
+const hasAny=f=>GK.some(g=>f[g].some(v=>v));
+const sub=(a,b)=>a&&b?[a[0]-b[0],a[1]-b[1]]:null;
+
+// refAt(t): Vorlage zur Zeit t als {f,hip} – bei YouTube-Tänzen direkt aus der Datei. Ohne refAt wird die Vorlage über addRef gesammelt.
+function session(opt){
+  const me=new Map(),ref=new Map(),refCache=new Map(),rate=opt.rate||1;
+  const refBin=k=>{
+    if(opt.refAt){if(refCache.has(k))return refCache.get(k);const r=opt.refAt(k*BIN);const o=r&&r.f&&hasAny(r.f)?{f:r.f,hip:r.hip}:null;refCache.set(k,o);return o}
+    const b=readBin(ref.get(k));return b&&b.seen?{f:b.f[0],hip:b.hip}:null;
+  };
+  const meBin=k=>readBin(me.get(k));
+  // Zeitversatz-Schritte in Fächern; bei langsamem Tempo entspricht ein Fach mehr echter Zeit
+  const offs=[];for(let o=Math.round(LAG_MIN*rate/BIN);o<=Math.round(LAG_MAX*rate/BIN);o++)offs.push(o);
+  const realLag=o=>o*BIN/rate;
+  const lagPen=L=>.3*(Math.max(0,L-LAG_OK_MAX)+Math.max(0,LAG_OK_MIN-L));
+  // Wie viel bewegt sich jedes Körperteil der Vorlage in diesem Abschnitt? Was sich bewegt, zählt mehr.
+  function activity(k0,k1,o){
+    const act={};for(const g of GK){let s=0;for(let k=k0;k<k1;k+=2){const a=refBin(k-o),b=refBin(k-o-2);if(!a||!b)continue;
+      GROUPS[g].forEach((_,i)=>{const u=a.f[g][i],v=b.f[g][i];if(u&&v)s+=Math.max(0,ang(u,v)-5)})}
+      act[g]=GW[g]*(.6+.8*Math.min(1,s/90))}
+    return act;
+  }
+  function poseAt(k0,k1,o,d,act){
+    const gs={},cnt={};let used=0,seen=0;
+    for(let k=k0;k<k1;k++){const r=refBin(k-o);if(!r)continue;used++;const m=meBin(k),ok=m&&m.seen;if(ok)seen++;
+      for(const g of GK)r.f[g].forEach((v,i)=>{if(!v)return;cnt[g]=(cnt[g]||0)+1;if(!ok)return;const u=m.f[d][g][i];if(u)gs[g]=(gs[g]||0)+segScore(ang(v,u))})}
+    let sum=0,w=0;const out={};
+    for(const g in cnt){out[g]=(gs[g]||0)/cnt[g];sum+=out[g]*act[g];w+=act[g]}
+    let wb=0;for(const g in cnt)wb+=GW[g];
+    return used&&wb>=2?{s:sum/w,gs:out,seen:seen/used}:null;
+  }
+  // Bewegung: Veränderung jedes Körperteils über 0,2 s vergleichen (Richtung und Stärke)
+  // geglättete Richtung: Mittel über 3 Fächer (0,3 s), damit das Zittern der Erkennung die Bewegung nicht überdeckt
+  function smooth(get,k,g,i,d){let x=0,y=0,n=0;for(let j=k-1;j<=k+1;j++){const b=get(j);if(!b)continue;const v=d==null?b.f[g][i]:(b.seen?b.f[d][g][i]:null);if(v){x+=v[0];y+=v[1];n++}}
+    if(n<2)return null;const l=Math.hypot(x,y);return l>1e-4?[x/l,y/l]:null}
+  // Bewegung: Veränderung jedes Körperteils über 0,3 s vergleichen (Richtung und Stärke)
+  function motionAt(k0,k1,o,d){
+    let match=0,norm=0,steps=0;const refHip=[],meHip=[],rb=k=>refBin(k-o);
+    for(let k=k0;k<k1;k++){const r=refBin(k-o),m=meBin(k);if(r&&r.hip!=null)refHip.push(r.hip);if(m&&m.seen&&m.hip!=null)meHip.push(m.hip)}
+    for(let k=k0+3;k<k1;k+=3){let any=false;
+      for(const g of GK)GROUPS[g].forEach((_,i)=>{const dr=sub(smooth(rb,k,g,i),smooth(rb,k-3,g,i)),dm=sub(smooth(meBin,k,g,i,d),smooth(meBin,k-3,g,i,d));if(!dm)return;any=true;if(!dr)return;
+        const nr=Math.hypot(...dr),nm=Math.hypot(...dm);if(nr<.12&&nm<.12)return; // kleines Zittern ignorieren
+        match+=GW[g]*Math.max(0,dr[0]*dm[0]+dr[1]*dm[1]);norm+=GW[g]*Math.max(nr*nr,nm*nm)});
+      if(any)steps++}
+    const ms=steps<3?null:norm<.15?1:Math.min(1,match/norm/.6);
+    const rng=a=>{if(a.length<5)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length*.85)]-b[Math.floor(b.length*.15)]};
+    const bs=Math.max(0,Math.min(1,1-Math.max(0,rng(meHip)-rng(refHip)-.15)/.3));
+    return {ms,bs};
+  }
+  return {
+    addMe(t,lm,asp){addBin(me,t,lm?[feats(lm,asp,false),feats(lm,asp,true)]:null,lm?hipY(lm,asp):null,2)},
+    addRef(t,lm,asp){if(lm)addBin(ref,t,[feats(lm,asp,false)],hipY(lm,asp),1)},
+    // Bewertet den Abschnitt [t0,t1) für beide Richtungen (0 = gleiche Richtung, 1 = Spiegel)
+    judge(t0,t1){
+      const k0=Math.ceil(t0/BIN-1e-6),k1=Math.ceil(t1/BIN-1e-6);
+      const res=[0,1].map(d=>{
+        let best=null;
+        for(const o of offs){const act=activity(k0,k1,o),p=poseAt(k0,k1,o,d,act);if(!p)continue;const L=realLag(o),v=p.s-lagPen(L);
+          if(!best||v>best.v+1e-9||(Math.abs(v-best.v)<=1e-9&&Math.abs(L-.2)<Math.abs(best.lag-.2)))best={v,o,lag:L,p,act}}
+        if(!best)return null;
+        const span=Math.round(Math.max(2,2*rate)/BIN),mo=motionAt(k1-span,k1,best.o,d);
+        const ms=mo.ms==null?(best.p.seen>.5?.5:0):mo.ms;
+        const pose=Math.max(0,best.v);
+        return {s:pose*(.55+.45*ms)*mo.bs,pose,ms,bs:mo.bs,lag:best.lag,gs:best.p.gs,seen:best.p.seen,hint:hint(k0,k1,best.o,d,best.p.gs,best.act)};
+      });
+      return res;
+    },
+    // Aufräumen: alte Fächer wegwerfen
+    trim(t){const k=Math.round(t/BIN);for(const m of [me,ref,refCache])for(const key of m.keys())if(key<k)m.delete(key)}
+  };
+  // Tipp für das schwächste Körperteil: höher oder tiefer?
+  function hint(k0,k1,o,d,gs,act){
+    let worst=null,wv=1e9;for(const g in gs){const v=gs[g]-(act[g]/GW[g]-1)*.1;if(g!=='tb'&&v<wv){wv=v;worst=g}}
+    if(!worst||gs[worst]>.7)return null;
+    let dy=0,n=0;for(let k=k0;k<k1;k++){const r=refBin(k-o),m=meBin(k);if(!r||!m||!m.seen)continue;const u=r.f[worst][1],v=m.f[d][worst][1];if(u&&v){dy+=v[1]-u[1];n++}}
+    dy=n?dy/n:0;return {g:worst,dir:dy>.35?'up':dy<-.35?'down':null};
+  }
+}
+return {session,feats,hipY,GROUPS,GW,BIN};
+})();
+// ==== BEWERTUNG ENDE ====
 function detect(lm,v,cache,live){
   if(!lm||!v.videoWidth||v.readyState<2)return null;
   if(!live&&cache.t===v.currentTime)return cache.lm;
@@ -440,62 +566,48 @@ function loop(){
     if(ml)bones(c,ml,W,H,camDisp,'#7fb6ff',6);
     if(S.mode==='file'){$('meTime').textContent=fmt(meV.currentTime)+' / '+fmt(meV.duration);if(document.activeElement!==$('meSeek'))$('meSeek').value=meV.currentTime}}
   if(S.running&&(!isYT()||S.fc||R.state===1)){ // bei YouTube erst zählen, wenn das Video wirklich läuft
-    const ra=refAsp(),ma=meV.videoWidth/meV.videoHeight;
-    const fr=rl?feats(rl,ra,false):null,fm=ml?[feats(ml,ma,false),feats(ml,ma,true)]:null;
-    if(fr)S.buf.push({t:now,f:fr});if(fm)S.mbuf.push({t:now,f:fm});
-    while(S.buf.length&&now-S.buf[0].t>TOL)S.buf.shift();
-    while(S.mbuf.length&&now-S.mbuf[0].t>TOL)S.mbuf.shift();
-    if(fr){
-      // beide Richtungen prüfen (0 = gleiche Richtung, 1 = Spiegel), Zeitversatz in beide Richtungen erlauben
-      const best=[null,null],take=(k,r)=>{if(r&&(!best[k]||r.s>best[k].s))best[k]=r};
-      for(const k of [0,1]){if(fm)for(const b of S.buf)take(k,compare(b.f,fm[k]));for(const m of S.mbuf)take(k,compare(fr,m.f[k]))}
-      const sc=best.map(b=>b?b.s:0);
-      S.samples.push({t:rt,s:sc,gs:best.map(b=>b?b.gs:{}),seen:!!ml,fr,fm,hr:hipY(rl,ra),hm:ml?hipY(ml,ma):null});
-      S.sum[0]+=sc[0];S.sum[1]+=sc[1];
-      S.ema=S.ema*.9+sc[dirNow()]*.1;
-    }
-    if(rt>=S.nextJudge){judge();S.nextJudge=Math.floor(rt)+1}
+    const ra=refAsp(),ma=meV.videoWidth/meV.videoHeight,rate=+$('speed').value;
+    // Vorlage: bei Tänzen aus der Liste direkt aus der Datei, sonst Bild für Bild mitschreiben
+    if(!S.sc)S.sc=SC.session({rate,refAt:isYT()?(t=>{const p=poseAt(t);return p?{f:SC.feats(p,ra,false),hip:SC.hipY(p,ra)}:null}):null});
+    if(!isYT()&&rl)S.sc.addRef(rt,rl,ra);
+    if(meSrc)S.sc.addMe(rt,ml,ma);
+    S.lastRt=rt;
+    if(rt<S.nextJudge-2||rt>S.nextJudge+3)S.nextJudge=Math.floor(rt)+1; // gespult
+    if(rt>=S.nextJudge+.35*rate){judge(S.nextJudge-1,S.nextJudge);S.nextJudge++;S.sc.trim(S.nextJudge-6)} // kurz warten, damit auch "zu früh" geprüft werden kann
     if(now-S.lastTip>1200&&!$('tip').dataset.yt){S.lastTip=now;tip(dirNow())}
     if(S.rec)composite();
   }
   if(!$('play').hidden&&isYT()){const pc=$('playCv');if(pc.width!==1280||pc.height!==Math.round(1280/refAsp())){pc.width=1280;pc.height=Math.round(1280/refAsp());const c=pc.getContext('2d');c.fillStyle='#000';c.fillRect(0,0,pc.width,pc.height)}}
   else if(!$('play').hidden&&refV.videoWidth){const pc=$('playCv');fit(pc,refV);if(pc.width!==1280){pc.width=1280;pc.height=Math.round(1280*refV.videoHeight/refV.videoWidth)}pc.getContext('2d').drawImage(refV,0,0,pc.width,pc.height)}
 }
-const J=[['Perfekt',.85,100,'#f5a623'],['Super',.7,70,'#6f9bd1'],['Gut',.55,40,'#3fae6a'],['OK',.35,15,'#aab2c0'],['Daneben',-1,0,'#e0614f']];
+const J=[['Perfekt',.8,100,'#f5a623'],['Super',.66,70,'#6f9bd1'],['Gut',.5,40,'#3fae6a'],['OK',.33,15,'#aab2c0'],['Daneben',-1,0,'#e0614f']];
 const JB=Object.fromEntries(J.map(j=>[j[0],j]));
-// Vergleicht, wie stark sich die Körperteile in dieser Sekunde bewegen (Vorlage gegen Tänzer) und ob gehüpft wird, wo die Vorlage ruhig ist
-function motion(l,d){
-  const pts=[];let last=-1;for(const x of l)if(x.t-last>=.18&&x.fm){pts.push(x);last=x.t}
-  if(pts.length<3)return {ms:l.some(x=>x.seen)?.5:0,bs:1};
-  let inter=0,uni=0;
-  for(const g in GROUPS)for(let i=0;i<GROUPS[g].length;i++){let R=0,D=0;
-    for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k];
-      if(a.fr[g][i]&&b.fr[g][i])R+=ang(a.fr[g][i],b.fr[g][i]);
-      if(a.fm[d][g][i]&&b.fm[d][g][i])D+=ang(a.fm[d][g][i],b.fm[d][g][i])}
-    R=Math.max(0,R-6*pts.length);D=Math.max(0,D-6*pts.length); // kleines Zittern ignorieren
-    inter+=Math.min(R,D)*GW[g];uni+=Math.max(R,D)*GW[g]}
-  const ms=uni<60?1:Math.min(1,inter/uni/.75);
-  const hr=pts.map(x=>x.hr),hm=pts.map(x=>x.hm).filter(v=>v!=null),rng=a=>{if(a.length<3)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length*.85)]-b[Math.floor(b.length*.15)]};
-  const bs=Math.max(0,Math.min(1,1-Math.max(0,rng(hm)-rng(hr)-.18)/.35));
-  return {ms,bs};
-}
-function judge(){
-  const l=S.samples.slice(S.jIdx),l2=S.samples.slice(S.jPrev||0);S.jPrev=S.jIdx;S.jIdx=S.samples.length;if(!l.length)return;
-  const d=dirNow(),pose=l.reduce((a,x)=>a+x.s[d],0)/l.length,mot=motion(l2,d),m=pose*(.55+.45*mot.ms)*mot.bs,j=J.find(x=>m>=x[1]);
-  S.combo=j[2]>=40?S.combo+1:0;const pts=Math.round(j[2]*(1+Math.min(S.combo,10)/10));S.points+=pts;S.judged.push({t:l[0].t,j:j[0]});S.lastJ=j[0];
+// Bewertet eine Sekunde: Punkte, Combo, Anzeige. Ergebnisse beider Richtungen werden für die Auswertung gemerkt.
+function judge(t0,t1){
+  if(!S.sc||t1-t0<.3)return;const r=S.sc.judge(t0,t1);if(!r[0]&&!r[1])return;
+  r.forEach((x,d)=>{if(x)S.sum[d]+=x.pose});
+  const d=dirNow(),x=r[d],m=x?x.s:0,j=J.find(y=>m>=y[1]);
+  S.combo=j[2]>=40?S.combo+1:0;const pts=Math.round(j[2]*(1+Math.min(S.combo,10)/10));S.points+=pts;S.judged.push({t:t0,j:j[0],r});S.lastJ=j[0];
   const e=$('judge');e.innerHTML=j[0]+'!'+(pts?'<small>+'+pts+'</small>':'');e.style.color=j[3];e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');
   if(j[2]>=70&&!matchMedia('(prefers-reduced-motion: reduce)').matches)sparks(j[3],j[2]>=100?18:10);
   $('combo').textContent=S.combo>=3?'Combo ×'+S.combo:'';$('combo').classList.toggle('big',S.combo>=8);
   $('game').classList.toggle('hot',S.combo>=4&&S.combo<8);$('game').classList.toggle('fire',S.combo>=8);
 }
 function dirNow(){const v=$('dir').value;return v==='mirror'?1:v==='same'?0:(S.sum[1]>S.sum[0]?1:0)}
+// Live-Tipp aus den letzten bewerteten Sekunden: sichtbar? Timing? Welches Körperteil, höher oder tiefer?
+const TIPA={la:'Linken Arm',ra:'Rechten Arm',ll:'Linkes Bein',rl:'Rechtes Bein'};
 function tip(d){
-  const flip=d===1,t=refT(),rec=S.samples.filter(x=>x.t>t-1.5).map(x=>({s:x.s[d],gs:x.gs[d],seen:x.seen}));if(!rec.length)return;
-  if(rec.filter(x=>!x.seen).length>rec.length/2){$('tip').textContent='Ich sehe dich nicht ganz. Geh ein Stück zurück.';return}
-  const m=rec.reduce((a,x)=>a+x.s,0)/rec.length,acc={};
-  for(const x of rec)for(const g in x.gs){acc[g]=acc[g]||[0,0];acc[g][0]+=x.gs[g];acc[g][1]++}
-  let worst=null,wv=1;for(const g in acc){const v=acc[g][0]/acc[g][1];if(v<wv){wv=v;worst=g}}
-  $('tip').textContent=m>.85?'Super, genau so!':m>.7&&wv>.6?'Gut dabei!':worst?'Achte auf '+TIPN[flip?MIRG[worst]:worst]+'.':'Weiter so!';
+  const last=S.judged.slice(-3).map(x=>x.r[d]).filter(Boolean),x=last[last.length-1];if(!x)return;
+  const lag=last.reduce((a,y)=>a+y.lag,0)/last.length,part=g=>d===1?MIRG[g]:g;
+  $('tip').textContent=x.seen<.5?'Ich sehe dich nicht ganz. Geh ein Stück zurück.'
+    :x.s>=.8?'Super, genau so!'
+    :last.length>=2&&lag>.55?'Ein bisschen schneller, du bist etwas hinterher.'
+    :last.length>=2&&lag<-.15?'Nicht so schnell, warte auf die Musik.'
+    :x.bs<.75?'Nicht hüpfen, bleib ruhiger.'
+    :x.hint&&x.hint.dir?TIPA[part(x.hint.g)]+(x.hint.dir==='up'?' höher!':' tiefer!')
+    :x.hint?'Achte auf '+TIPN[part(x.hint.g)]+'.'
+    :x.ms<.5?'Mehr Bewegung! So groß wie in der Vorlage.'
+    :x.s>=.6?'Gut dabei!':'Weiter so!';
 }
 let cmp=null;
 function composite(){
@@ -524,7 +636,7 @@ function startRec(){
 function ready(){$('st1').classList.toggle('done',hasRef());$('st2').classList.toggle('done',!!(S.mode&&meV.videoWidth));$('camBtn').classList.toggle('on',S.mode==='cam');$('meBtn').classList.toggle('on',S.mode==='file');const ok=lmRef&&hasRef()&&S.mode&&meV.videoWidth;$('startBtn').disabled=!ok||S.running;
   if(!hasRef())$('hint').textContent='Wähle zuerst einen Tanz.';else if(!S.mode)$('hint').textContent='Jetzt wähle, wie du tanzt.';else if(!S.running)$('hint').textContent=S.mode==='file'?(S.phoneRate?'Startpunkt gefunden. Tippe auf „Los geht’s“.':'Spule beide Videos zum gleichen Startmoment, dann „Los geht’s“.'):'Stell dich so hin, dass du von Kopf bis Fuß im Bild bist.'}
 function loadFile(v,file){if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(file);v.load()}
-$('refFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(R.dance){refPause();R.dance=null;R.ok=false}document.querySelectorAll('.dance').forEach(x=>x.classList.remove('on'));loadFile(refV,f);$('refName').textContent=f.name;S.buf=[]};
+$('refFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(R.dance){refPause();R.dance=null;R.ok=false}R.file=null;document.querySelectorAll('.dance').forEach(x=>x.classList.remove('on'));loadFile(refV,f);$('refName').textContent=f.name};
 refV.onloadedmetadata=()=>{$('refSeek').max=refV.duration||0;refV.currentTime=0;ready()};
 refV.onloadeddata=ready;
 $('refSeek').oninput=e=>{refSeek(+e.target.value)};
@@ -600,7 +712,7 @@ function endPhone(done){
 $('playStop').onclick=()=>endPhone(false);
 $('startBtn').onclick=async()=>{
   $('result').hidden=true;$('setup').hidden=false;$('startBtn').disabled=true;$('stopBtn').hidden=false;enterGame();
-  S.samples=[];S.buf=[];S.mbuf=[];S.sum=[0,0];S.ema=0;S.points=0;S.combo=0;S.judged=[];S.jIdx=0;S.jPrev=0;S.lastJ='';$('judge').textContent='';$('combo').textContent='';S.blob=null;$('score').textContent='0';
+  S.sc=null;S.lastRt=0;S.sum=[0,0];S.points=0;S.combo=0;S.judged=[];S.lastJ='';$('judge').textContent='';$('combo').textContent='';S.blob=null;$('score').textContent='0';
   const r=+$('speed').value,yt=isYT();refRate(r);if(S.mode==='file')meV.playbackRate=S.phoneRate?1:r;
   if(!yt&&(refV.ended||refV.currentTime>=refV.duration-.2))refV.currentTime=0;
   if(yt&&refT()>=refDur()-.3)refSeek(0);
@@ -637,25 +749,27 @@ function finish(){
   if(S.rec&&S.rec.state!=='inactive'){S.rec.onstop=()=>{S.blob=new Blob(S.chunks,{type:S.rec.mimeType||'video/webm'});S.rec=null;done()};S.rec.stop()}else done();
 }
 function showResult(){
-  const d=dirNow(),sm=S.samples.map(x=>({t:x.t,s:x.s[d],gs:x.gs[d]}));if(sm.length<10){$('hint').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
-  judge();
-  const jd=S.judged;if(!jd.length){$('hint').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
+  if(S.lastRt>S.nextJudge-.5)judge(S.nextJudge-1,Math.min(S.nextJudge,S.lastRt)); // angefangene letzte Sekunde
+  const d=dirNow(),jd=S.judged;if(jd.length<3){$('hint').textContent='Das war zu kurz für eine Auswertung. Versuch es nochmal.';return}
   {const t0=performance.now(),P=S.points,el=$('resScore');el.textContent='0';const step=n=>{const k=Math.min(1,(n-t0)/1400);el.textContent=Math.round(P*(1-(1-k)**3));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
   const avg=jd.reduce((a,x)=>a+JB[x.j][2],0)/jd.length,st=avg>=85?5:avg>=65?4:avg>=45?3:avg>=25?2:1;
   $('stars').innerHTML=[0,1,2,3,4].map(i=>`<span class="${i<st?'on':''}" style="animation-delay:${(.3+i*.25).toFixed(2)}s">★</span>`).join('');
   $('saying').textContent=['Jeder Anfang ist schwer. Schau dir die Vorlage nochmal in Ruhe an und probier es langsamer.','Du bist auf einem guten Weg. Die farbigen Felder unten zeigen dir, wo du noch üben kannst.','Richtig gut! Noch ein paar Durchgänge, dann sitzt der Tanz.','Super getanzt! Da fehlt nicht mehr viel zur Perfektion.','Wie gespiegelt! Deine Tanzlehrer werden staunen.'][st-1];$('stars').setAttribute('aria-label',st+' von 5 Sternen');
   $('resTitle').textContent=['Dranbleiben lohnt sich','Auf einem guten Weg','Richtig gut','Super getanzt','Wie gespiegelt!'][st-1];
   $('counts').innerHTML=J.map(j=>`<span style="--c:${j[3]}">${j[0]}<b>${jd.filter(x=>x.j===j[0]).length}</b></span>`).join('');
-  const dur=sm[sm.length-1].t-sm[0].t;
+  const dur=jd[jd.length-1].t+1-jd[0].t;
   $('resSub').textContent='Getanzt: '+fmt(dur)+' Minuten · Tempo '+Math.round(+$('speed').value*100)+' % · '+(d===1?'wie im Spiegel':'gleiche Richtung')+($('dir').value==='auto'?' (automatisch erkannt)':'');
   $('strip').innerHTML=jd.map(x=>`<i style="background:${JB[x.j][3]}" title="${fmt(x.t)} ${x.j}"></i>`).join('');
   $('legend').innerHTML=J.map(j=>`<span style="--c:${j[3]}">${j[0]}</span>`).join('');
   let wi=-1,wv=1e9;const n=Math.min(4,jd.length);for(let i=0;i+n<=jd.length;i++){const v=jd.slice(i,i+n).reduce((a,x)=>a+JB[x.j][2],0)/n;if(v<wv){wv=v;wi=i}}
   $('weak').textContent=wi>=0&&wv<60?'Am meisten Übung braucht die Stelle von '+fmt(jd[wi].t)+' bis '+fmt(jd[wi+n-1].t+1)+'.':'Keine schwache Stelle, sehr gleichmäßig.';
   const flip=d===1,acc={};
-  for(const x of sm)for(const g in x.gs){const d=flip?MIRG[g]:g;acc[d]=acc[d]||[0,0];acc[d][0]+=x.gs[g];acc[d][1]++}
+  for(const y of jd){const x=y.r[d];if(x)for(const g in x.gs){const k=flip?MIRG[g]:g;acc[k]=acc[k]||[0,0];acc[k][0]+=x.gs[g];acc[k][1]++}}
+  // Timing: mittlerer Versatz der Sekunden, in denen die Bewegung grob gepasst hat (enthält auch die kleine Verzögerung der Kamera)
+  const lags=jd.map(y=>y.r[d]).filter(x=>x&&x.s>=.4).map(x=>x.lag).sort((a,b)=>a-b),lm=lags.length>=3?lags[lags.length>>1]:null;
+  const timing=lm==null?'':lm>.45?'meistens etwas zu spät (etwa '+lm.toFixed(1).replace('.',',')+' Sekunden). Versuch, die Bewegung schon mit dem Takt zu beginnen.':lm<-.15?'oft etwas zu früh. Hör auf die Musik und warte auf den Takt.':'gut im Takt.';
   const rows=Object.keys(NAME).filter(g=>acc[g]).map(g=>[g,Math.round(acc[g][0]/acc[g][1]*100)]),min=Math.min(...rows.map(r=>r[1]));
-  $('bars').innerHTML=rows.map(([g,v])=>`<div class="bar"><span>${NAME[g]}</span><i class="${v===min?'w':''}" style="width:${v}%"></i><b>${v>=85?'top':v>=65?'gut':v>=45?'okay':'üben'}</b></div>`).join('')+(rows.length<5?'<p class="muted">Nicht erkannte Körperteile, zum Beispiel Beine außerhalb des Bildes, fehlen hier.</p>':'');
+  $('bars').innerHTML=rows.map(([g,v])=>`<div class="bar"><span>${NAME[g]}</span><i class="${v===min?'w':''}" style="width:${v}%"></i><b>${v>=85?'top':v>=65?'gut':v>=45?'okay':'üben'}</b></div>`).join('')+(rows.length<5?'<p class="muted">Nicht erkannte Körperteile, zum Beispiel Beine außerhalb des Bildes, fehlen hier.</p>':'')+(timing?'<p class="timing"><b>Timing:</b> '+timing+'</p>':'');
   if(S.blob&&S.blob.size){const rv=$('recV');if(rv.src)URL.revokeObjectURL(rv.src);rv.src=URL.createObjectURL(S.blob);$('recBox').hidden=false;$('saveMsg').textContent=''}else $('recBox').hidden=true;
   $('setup').hidden=true;$('result').hidden=false;window.scrollTo(0,0);
 }

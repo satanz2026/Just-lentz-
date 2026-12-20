@@ -18,7 +18,7 @@ p{margin:0 0 12px}
 .muted{color:var(--soft)}
 .card{background:var(--bg2);border-radius:20px;padding:18px;margin-top:14px}
 label.f{display:block;font-weight:700;margin:0 0 6px}
-input[type=text],input[type=url]{width:100%;font:16px Roboto,sans-serif;min-height:48px;border-radius:12px;border:0;padding:0 14px;background:var(--ink);color:#0b2147}
+select,input[type=text],input[type=url]{width:100%;font:16px Roboto,sans-serif;min-height:48px;border-radius:12px;border:0;padding:0 14px;background:var(--ink);color:#0b2147}
 .btn{font:700 16px Roboto,sans-serif;background:var(--gold);color:#0b2147;border:0;border-radius:999px;padding:0 22px;min-height:48px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
 .btn:disabled{opacity:.35;cursor:default}
 .ok{color:#7ddc9b;font-weight:700}
@@ -46,6 +46,9 @@ a{color:var(--gold)}
   <input type="url" id="yt" placeholder="https://youtu.be/…" autocomplete="off"><p id="ytMsg" style="margin-top:6px"></p>
   <label class="f" for="title">Name des Tanzes</label>
   <input type="text" id="title" placeholder="z. B. Discofox Grundschritt" autocomplete="off">
+  <label class="f" for="kat" style="margin-top:12px">Kategorie</label>
+  <select id="kat"><option value="">Bitte wählen …</option><option>Kindertanz</option><option>Hip Hop</option><option>Linedance</option><option>Paartanz</option></select>
+  <p class="muted" id="katHint" style="margin-top:6px" hidden>Bei Paartänzen erkennt die App nur eine Person. Am besten ein Video nehmen, auf dem die Person, die nachgetanzt werden soll, gut und vorne zu sehen ist.</p>
  </div>
 
  <div class="card">
@@ -106,10 +109,11 @@ function ytId(s){s=(s||'').trim();const m=s.match(/(?:v=|youtu\.be\/|embed\/|sho
 function check(){
   const id=ytId($('yt').value);
   $('ytMsg').textContent=!$('yt').value.trim()?'':id?'Video erkannt.':'Das sieht nicht wie ein YouTube-Link aus.';$('ytMsg').className=id?'ok':'err';
-  $('go').disabled=!(lm&&id&&$('title').value.trim()&&v.videoWidth)||busy;
-  $('goYT').disabled=!(lm&&id&&$('title').value.trim())||busy;
+  const ok=lm&&id&&$('title').value.trim()&&$('kat').value;$('katHint').hidden=$('kat').value!=='Paartanz';
+  $('go').disabled=!(ok&&v.videoWidth)||busy;
+  $('goYT').disabled=!ok||busy;
 }
-$('yt').oninput=check;$('title').oninput=check;
+$('yt').oninput=check;$('title').oninput=check;$('kat').onchange=check;
 $('fileBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);$('fileName').textContent=f.name;$('done').hidden=true;
   if(!$('title').value.trim())$('title').value=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')};
@@ -144,12 +148,13 @@ function finishUp(got,dur,w,h,tol){
   for(let i=0;i<n;i++){const t=i/FPS;while(j+1<got.length&&Math.abs(got[j+1].t-t)<=Math.abs(got[j].t-t))j++;
     const g=got[j];const hit=g&&Math.abs(g.t-t)<=tol&&g.p;f.push(hit?g.p:0);if(hit)found++}
   const title=$('title').value.trim(),id=ytId($('yt').value);
-  result={v:1,titel:title,youtube:id,fps:FPS,w,h,dauer:Math.round(dur*100)/100,versatz:0,punkte:LMI,erstellt:new Date().toISOString().slice(0,10),f};
+  const kat=$('kat').value;
+  result={v:1,kategorie:kat,titel:title,youtube:id,fps:FPS,w,h,dauer:Math.round(dur*100)/100,versatz:0,punkte:LMI,erstellt:new Date().toISOString().slice(0,10),f};
   const blob=new Blob([JSON.stringify(result)],{type:'application/json'});result.blob=blob;
-  result.name=title.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'tanz';
+  result.name=(kat+' '+title).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'tanz';
   const share=found/n;
   $('summary').innerHTML='';$('summary').append(
-    `„${title}“: ${Math.round(dur)} Sekunden, Datei ${Math.max(1,Math.round(blob.size/1024))} KB. `,
+    `„${title}“ (${kat}): ${Math.round(dur)} Sekunden, Datei ${Math.max(1,Math.round(blob.size/1024))} KB. `,
     Object.assign(document.createElement('span'),{className:share>.8?'ok':'err',textContent:share>.8?'Die Person wurde fast durchgehend erkannt.':'Achtung: Die Person wurde nur in '+Math.round(share*100)+' von 100 Momenten erkannt. Am besten ein Video nehmen, auf dem sie von Kopf bis Fuß zu sehen ist.'}));
   $('done').hidden=false;busy=false;check();st('Fertig.','ok');$('prog').style.width='100%';$('done').scrollIntoView({behavior:'smooth'});
 }
