@@ -178,7 +178,7 @@ footer{padding:30px 0 40px;color:var(--soft);font-size:14px}
    </div>
    <input type="file" id="meFile" accept="video/*" hidden>
    <div id="camNote" class="note" hidden>
-    <p><b>Die Kamera ist in dieser Ansicht gesperrt.</b> Öffne Just Lentz über <a href="https://satanz2026.github.io/tanzspiegel/">satanz2026.github.io/tanzspiegel</a>, dort geht die Kamera auch am Handy.</p>
+    <p><b>Die Kamera ist in dieser Ansicht gesperrt.</b> Öffne Just Lentz über <a href="https://satanz2026.github.io/just-lentz/">satanz2026.github.io/just-lentz</a>, dort geht die Kamera auch am Handy.</p>
     <p class="muted">Oder lade die Kamera-Version herunter und öffne sie am Computer per Doppelklick.</p>
     <button id="dlApp" class="btn">Kamera-Version herunterladen</button> <span id="dlAppMsg"></span>
    </div>
@@ -269,7 +269,7 @@ const ts=()=>{let t=performance.now();if(t<=lastTs)t=lastTs+.01;return lastTs=t}
 // ---------- Tänze aus der Liste (YouTube + vorberechnete Bewegungen) ----------
 // Jeder Tanz ist eine kleine Datei in taenze/: Titel, YouTube-ID und die Körperpunkte der Vorlage (10 mal pro Sekunde).
 // Das YouTube-Bild kann der Browser nicht auswerten, deshalb werden die Bewegungen einmal vorab berechnet (tanz-hinzufuegen.html).
-const DATA=LOCAL?'https://satanz2026.github.io/tanzspiegel/taenze/':new URL('taenze/',location.href).href;
+const DATA=LOCAL?'https://satanz2026.github.io/just-lentz/taenze/':new URL('taenze/',location.href).href;
 const LMI=[0,11,12,13,14,15,16,23,24,25,26,27,28];
 const R={dance:null,p:null,ok:false,state:-1,rate:1,raw:null,base:0,at:0,lc:new Map()};
 const isYT=()=>!!R.dance;
