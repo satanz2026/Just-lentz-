@@ -221,7 +221,7 @@ footer{padding:30px 0 40px;color:var(--soft);font-size:14px}
    </div>
    <input type="file" id="meFile" accept="video/*" hidden>
    <div id="camNote" class="note" hidden>
-    <p><b>Die Kamera ist in dieser Ansicht gesperrt.</b> Öffne Just Lentz über <a href="https://satanz2026.github.io/tanzspiegel/">satanz2026.github.io/tanzspiegel</a>, dort geht die Kamera auch am Handy.</p>
+    <p><b>Die Kamera ist in dieser Ansicht gesperrt.</b> Öffne Just Lentz über <a href="https://satanz2026.github.io/just-lentz/">satanz2026.github.io/just-lentz</a>, dort geht die Kamera auch am Handy.</p>
     <p class="muted">Oder lade die Kamera-Version herunter und öffne sie am Computer per Doppelklick.</p>
     <button id="dlApp" class="btn">Kamera-Version herunterladen</button> <span id="dlAppMsg"></span>
    </div>
@@ -320,7 +320,7 @@ const ts=()=>{let t=performance.now();if(t<=lastTs)t=lastTs+.01;return lastTs=t}
 // Die Tanzliste (mit den YouTube-Links) gibt es nur nach dem Login in der Mitglieder-App: der Server prüft den Zugang.
 const tok=()=>{try{return localStorage.getItem('tz_token')}catch(e){return null}};
 // Ohne Mitglieder-App (GitHub Pages) kommen die Tänze wie bisher aus dem Ordner taenze/.
-const DATA=LOCAL?'https://satanz2026.github.io/tanzspiegel/taenze/':new URL('taenze/',location.href).href;
+const DATA=LOCAL?'https://satanz2026.github.io/just-lentz/taenze/':new URL('taenze/',location.href).href;
 async function getData(name){
   if(!SATANZ){const r=await fetch(DATA+name,{cache:'no-cache'});if(!r.ok)throw new Error('Datei '+r.status);return r.json()}
   const r=await fetch('/just-lentz/'+(name==='liste.json'?'liste':'tanz/'+encodeURIComponent(name)),{headers:{Authorization:'Bearer '+tok()},cache:'no-cache'});
